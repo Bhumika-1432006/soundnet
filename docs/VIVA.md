@@ -1,0 +1,70 @@
+# Viva guide
+
+## The one-minute explanation
+
+> SoundNet sends messages between two laptops using only sound. Air is a terrible network: it is noisy, it echoes, and anyone can interrupt it. So I built the parts that make a bad network reliable: packets, CRC error detection, acknowledgements, resending and timeouts.
+
+## Demo order
+
+1. Stay on **Simulated air** and send a message. Point at the letters under the tones.
+2. Send again and press **Clap** while a packet is in the air. It turns red, B asks for it again, and the message still arrives.
+3. Select the red packet. Show the two CRC values that do not match, and the exact bytes that changed.
+4. Turn on airplane mode, switch to **Two laptops**, and let the examiner type a message and clap.
+5. Open **Two at once** and explain CDMA.
+6. Show the graph on **Measure**.
+
+Always rehearse step 4 in the actual room. If real sound fails on the day, steps 1 to 3 show the same protocol code working.
+
+## Likely questions
+
+**How does a byte become sound?**
+It is split into two groups of 4 bits. Each group picks one of 16 tones. One low tone (1500 to 4313 Hz) and one high tone (4688 to 7500 Hz) play together, like a phone keypad. This is called frequency shift keying (FSK).
+
+**How does the receiver find the start of a packet?**
+Each packet begins with a chirp, a tone that rises from 1500 to 7500 Hz. The receiver slides a copy of the chirp along the incoming sound and looks for a strong match (cross-correlation).
+
+**How does it know which tone was played?**
+The Goertzel algorithm measures the strength of one frequency. It runs for all 32 tones, and the strongest low and high tones win.
+
+**Which CRC is it?**
+CRC-CCITT, 16 bits, generator x^16 + x^12 + x^5 + 1 (0x1021), starting value 0xFFFF. See `Crc16.java`.
+
+**Does CRC correct errors?**
+No, it only detects them. Correction happens by sending the packet again. Correcting without resending needs a code such as Hamming or Reed-Solomon.
+
+**Can CRC miss an error?**
+Yes. It catches all single-bit errors and all bursts up to 16 bits. Random heavy damage slips through about once in 65,536 times.
+
+**Which flow control is this?**
+Stop-and-wait ARQ. The sender sends one packet and waits for the answer.
+
+**Why not a sliding window?**
+Sound is a shared, one-at-a-time medium. If both sides made sound together they would collide, so a window would gain little here.
+
+**What if the ACK is lost?**
+The sender times out and sends the packet again. The receiver sees the same packet number, does not store it twice, and repeats the ACK. That is why packets need numbers.
+
+**What if both start talking at once?**
+The packets collide and both are damaged or unanswered. Each side waits a random extra time before trying again, the same idea as Ethernet backoff.
+
+**Which OSI layers did you build?**
+Physical (tones), data link (framing, CRC, ARQ), and a small part of transport (splitting a message and putting it back in order).
+
+**How is it like TCP and UDP?**
+It has numbering, acknowledgements and resending like TCP. Without those it would behave like UDP.
+
+**Why is it so slow?**
+Each symbol is kept long so that echoes fade and noise averages out. Normal speed is 48000 / 2048 = 23 bytes a second before headers, acknowledgements and waiting.
+
+**What does CDMA have to do with it?**
+It solves the sharing problem in another way: both sides may send together because their codes are orthogonal (multiply and add them and you get 0). That page is a calculation, not live sound. Say so if asked.
+
+## Graphs to make for the report
+
+- **Loss against noise:** run the experiment on the Measure page. Say that this one is simulated.
+- **Resends against distance:** use two laptops at 25, 50, 100, 200 and 300 cm. Set the distance slider, send the same message 5 times at each, then plot `results/transfers.csv`.
+- **Speed against packet size:** repeat with 4, 8, 16 and 32 letters per packet.
+
+## Read these files before the viva
+
+`Crc16.java`, `Frame.java`, `Modem.java` and `Station.java`. Together they are the whole idea.

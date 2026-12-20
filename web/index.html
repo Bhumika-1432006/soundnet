@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SoundNet</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>SoundNet</h1>
+  <nav aria-label="Pages">
+    <button data-page="live" aria-current="page">Live</button>
+    <button data-page="both">Two at once</button>
+    <button data-page="measure">Measure</button>
+  </nav>
+  <div class="mode">
+    <label for="mode">Sound travels through</label>
+    <select id="mode">
+      <option value="SIM">Simulated air</option>
+      <option value="LAPTOP">This laptop's speaker and mic</option>
+      <option value="PAIR-A">Two laptops, this one is A</option>
+      <option value="PAIR-B">Two laptops, this one is B</option>
+    </select>
+  </div>
+</header>
+
+<p id="notice" role="alert" hidden><span></span><button type="button">Dismiss</button></p>
+
+<main id="live">
+  <section class="sonogram" aria-label="Sound in the air right now">
+    <canvas id="air"></canvas>
+  </section>
+
+  <section class="controls" aria-label="Conditions">
+    <div class="disturb sim-only">
+      <button id="clap" type="button">Clap</button>
+      <button id="whistle" type="button">Whistle</button>
+    </div>
+    <label class="sim-only">Noise <output id="noise-out"></output>
+      <input type="range" id="noise" min="0" max="100"></label>
+    <label class="sim-only">Echo <output id="echo-out"></output>
+      <input type="range" id="echo" min="0" max="100"></label>
+    <label>Distance <output id="distance-out"></output>
+      <input type="range" id="distance" min="10" max="500" step="10"></label>
+    <label>Letters per packet <output id="size-out"></output>
+      <input type="range" id="size" min="4" max="32"></label>
+    <label>Speed
+      <select id="speed"><option value="CAREFUL">Careful</option><option value="NORMAL">Normal</option><option value="FAST">Fast</option></select></label>
+    <p class="real-only">Make the noise yourself: clap, talk or move the laptops apart. Set the distance so it is saved with your results.</p>
+  </section>
+
+  <div class="talk">
+    <section class="station a" data-name="A" aria-labelledby="name-a">
+      <h2 id="name-a">Station A</h2>
+      <div class="here">
+        <form><label for="text-a">Message to B</label>
+          <textarea id="text-a" rows="2" maxlength="240">Hello! This message is made of sound.</textarea>
+          <div class="row"><button class="send">Send as sound</button><button type="button" class="stop" hidden>Stop</button></div></form>
+        <p class="report" aria-live="polite"></p>
+        <h3>Received from B</h3>
+        <div class="inbox"><p class="empty">Nothing yet. Send a message from B.</p></div>
+      </div>
+      <p class="away">Station A is on the other laptop.</p>
+    </section>
+
+    <section class="ladder" aria-labelledby="ladder-title">
+      <h2 id="ladder-title">Packets between A and B</h2>
+      <ol id="ladder"></ol>
+      <p class="empty" id="ladder-empty">Send a message and every packet appears here. Select one to see what is inside.</p>
+    </section>
+
+    <section class="station b" data-name="B" aria-labelledby="name-b">
+      <h2 id="name-b">Station B</h2>
+      <div class="here">
+        <form><label for="text-b">Message to A</label>
+          <textarea id="text-b" rows="2" maxlength="240">Loud and clear.</textarea>
+          <div class="row"><button class="send">Send as sound</button><button type="button" class="stop" hidden>Stop</button></div></form>
+        <p class="report" aria-live="polite"></p>
+        <h3>Received from A</h3>
+        <div class="inbox"><p class="empty">Nothing yet. Send a message from A.</p></div>
+      </div>
+      <p class="away">Station B is on the other laptop.</p>
+    </section>
+  </div>
+</main>
+
+<main id="both" hidden>
+  <div class="intro">
+    <h2>Two people talk at once, and both are understood</h2>
+    <p>This is CDMA. Each sender multiplies every bit by a private code. The two signals add up in the air, and each listener uses the right code to pull one of them back out. This page calculates the signals; it does not play them.</p>
+  </div>
+  <form class="controls" id="cdma-form">
+    <label>A says <input id="cdma-a" maxlength="24" value="MEET AT 5"></label>
+    <label>B says <input id="cdma-b" maxlength="24" value="BRING CAKE"></label>
+    <label>Noise <output id="cdma-noise-out"></output><input type="range" id="cdma-noise" min="0" max="30" value="4"></label>
+    <label>Letter to look at <select id="cdma-letter"></select></label>
+  </form>
+  <div id="cdma" class="tracks"></div>
+</main>
+
+<main id="measure" hidden>
+  <div class="intro">
+    <h2>How much noise can each speed survive?</h2>
+    <p>Sends 200 packets at each noise level and speed through the same sound code the live page uses, then counts how many arrive damaged or not at all. Saves <code>results/noise-experiment.csv</code>.</p>
+    <button id="run-measure" type="button">Run the experiment</button>
+  </div>
+  <figure><div id="chart"></div><figcaption id="chart-note"></figcaption></figure>
+  <div id="chart-table"></div>
+  <p class="aside">Every message sent on the live page is also saved, with its distance and speed, in <code>results/transfers.csv</code>. Use that file for your error against distance graph.</p>
+</main>
+
+<dialog id="inspector" aria-labelledby="inspector-title">
+  <form method="dialog"><h2 id="inspector-title"></h2><button>Close</button></form>
+  <p id="inspector-verdict"></p>
+  <div id="inspector-crc"></div>
+  <div class="scroll"><table><thead><tr><th>Part</th><th>Sent</th><th>Heard</th><th>Meaning</th><th>Low tone</th><th>High tone</th></tr></thead><tbody id="inspector-bytes"></tbody></table></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

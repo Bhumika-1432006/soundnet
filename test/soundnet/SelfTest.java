@@ -1,0 +1,214 @@
+package soundnet;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Runs every check without any extra library: java soundnet.SelfTest */
+public final class SelfTest {
+    private interface Check { void run() throws Exception; }
+
+    private static int failures;
+
+    public static void main(String[] args) {
+        check("CRC matches the published value for 123456789", () ->
+                equal(0x29B1, Crc16.of("123456789".getBytes(), 9)));
+        check("CRC notices every single flipped bit", SelfTest::flippedBits);
+        check("packet survives encode and decode", () -> {
+            Frame f = new Frame(Frame.Type.DATA, 'B', 200, 3, 9, "hello".getBytes());
+            Frame g = Frame.decode(f.encode());
+            equal("hello", new String(g.data()));
+            equal("B 200 3 9", g.from() + " " + g.messageId() + " " + g.seq() + " " + g.total());
+        });
+        check("all 256 byte values survive as sound", SelfTest::everyByte);
+        check("text splits without breaking characters", () -> {
+            StringBuilder joined = new StringBuilder();
+            for (byte[] p : Station.split("ನಮಸ್ಕಾರ hello 👋🏽", 8)) {
+                if (p.length > 8) throw new AssertionError("part too long");
+                joined.append(new String(p, StandardCharsets.UTF_8));
+            }
+            equal("ನಮಸ್ಕಾರ hello 👋🏽", joined.toString());
+        });
+        for (Modem.Speed speed : Modem.Speed.values()) {
+            check("clean message, " + speed, () -> {
+                Result r = exchange("Hello from SoundNet!", speed, 10, 0, 0, false);
+                equal(r.report().packets(), r.report().sent());
+            });
+        }
+        check("message survives echo", () -> exchange("Echo, echo, echo", Modem.Speed.NORMAL, 20, 60, 0, false));
+        check("claps break packets and resending fixes them", () -> {
+            Result r = exchange("Clap as loud as you like", Modem.Speed.NORMAL, 20, 0, 4, false);
+            if (r.broken() == 0) throw new AssertionError("no packet was broken, so nothing was proved");
+            if (r.report().sent() <= r.report().packets()) throw new AssertionError("nothing was resent");
+        });
+        check("two stations sending at once both get through", () ->
+                exchange("First message", Modem.Speed.FAST, 10, 0, 0, true));
+        check("hopeless noise ends in a clear failure", () -> {
+            Result r = run("x", Modem.Speed.FAST, 100, 500, 0, 0, false);
+            equal(false, r.report().delivered());
+            equal(Station.MAX_TRIES, r.report().sent());
+        });
+        check("a station ignores its own damaged voice", SelfTest::ownVoice);
+        check("pure noise produces no packets", () -> {
+            AtomicInteger good = new AtomicInteger();
+            Receiver receiver = new Receiver((s, e, raw, f) -> { if (f != null) good.incrementAndGet(); });
+            java.util.Random random = new java.util.Random(5);
+            float[] noise = new float[Modem.RATE * 20];
+            for (int i = 0; i < noise.length; i++) noise[i] = (float) random.nextGaussian();
+            receiver.feed(noise);
+            equal(0, good.get());
+        });
+        check("CDMA separates two senders and rejects a wrong code", SelfTest::cdma);
+        System.out.println(failures == 0 ? "\nAll checks passed" : "\n" + failures + " FAILED");
+        System.exit(failures == 0 ? 0 : 1);
+    }
+
+    /** B's ACK is damaged and read as a longer packet. B must not ask for a resend of its own words. */
+    private static void ownVoice() throws Exception {
+        SimAir air = new SimAir(15);
+        AtomicInteger naks = new AtomicInteger(), acks = new AtomicInteger();
+        Station b = new Station('B', air, new Station.Listener() {
+            public void sending(Frame f, byte[] raw, int attempt) {
+                (f.type() == Frame.Type.NAK ? naks : acks).incrementAndGet();
+            }
+            public void progress(char at, char from, int id, String[] parts, boolean complete) {}
+            public void finished(char from, int id, Station.Report r) {}
+        });
+        b.start();
+        air.start(block -> {});
+        try {
+            b.hear(new Frame(Frame.Type.DATA, 'A', 1, 0, 1, "x".getBytes()), 0);
+            long limit = air.now() + 5000;
+            while (acks.get() == 0 && air.now() < limit) Thread.sleep(1);
+            long spoken = Modem.CHIRP + 7L * Modem.Speed.NORMAL.symbol, read = Modem.CHIRP + 19L * Modem.Speed.NORMAL.symbol;
+            long until = air.now() + read * 1000 / Modem.RATE;
+            while (air.now() < until) Thread.sleep(1);
+            b.hear(null, read);
+            until = air.now() + 600;
+            while (air.now() < until) Thread.sleep(1);
+            equal(0, naks.get());
+            until = air.now() + 3000;
+            while (air.now() < until) Thread.sleep(1);
+            b.hear(null, spoken);                               // damage from someone else still gets a reply
+            until = air.now() + 600;
+            while (air.now() < until) Thread.sleep(1);
+            equal(1, naks.get());
+        } finally {
+            b.close();
+            air.close();
+        }
+    }
+
+    private static void flippedBits() {
+        byte[] raw = new Frame(Frame.Type.DATA, 'A', 1, 0, 1, "network".getBytes()).encode();
+        for (int bit = 0; bit < raw.length * 8; bit++) {
+            byte[] damaged = raw.clone();
+            damaged[bit / 8] ^= (byte) (1 << bit % 8);
+            if (Frame.decode(damaged) != null) throw new AssertionError("missed bit " + bit);
+        }
+    }
+
+    private static void everyByte() {
+        for (int start = 0; start < 256; start += 32) {
+            byte[] data = new byte[32];
+            for (int i = 0; i < 32; i++) data[i] = (byte) (start + i);
+            List<Frame> got = new ArrayList<>();
+            Receiver receiver = new Receiver((s, e, raw, f) -> got.add(f));
+            float[] wave = Modem.modulate(new Frame(Frame.Type.DATA, 'A', 1, 0, 1, data).encode(), Modem.Speed.NORMAL);
+            receiver.feed(new float[3333]);
+            receiver.feed(wave);
+            receiver.feed(new float[9000]);
+            equal(1, got.size());
+            if (got.get(0) == null || !Arrays.equals(data, got.get(0).data())) throw new AssertionError("bytes changed");
+        }
+    }
+
+    private static void cdma() {
+        byte[] a = "Hi from A".getBytes(), b = "B here".getBytes();
+        int bits = 8 * 9;
+        double[] mix = Cdma.mix(Cdma.spread(a, Cdma.CODE_A, bits), Cdma.spread(b, Cdma.CODE_B, bits), 0.4, 1);
+        equal("Hi from A", new String(Cdma.decide(Cdma.despread(mix, Cdma.CODE_A), a.length)));
+        equal("B here", new String(Cdma.decide(Cdma.despread(mix, Cdma.CODE_B), b.length)));
+        for (double v : Cdma.despread(Cdma.mix(Cdma.spread(a, Cdma.CODE_A, bits), Cdma.spread(b, Cdma.CODE_B, bits), 0, 1),
+                Cdma.CODE_WRONG)) if (Math.abs(v) > 1e-9) throw new AssertionError("wrong code heard something");
+    }
+
+    private record Result(Station.Report report, int broken) {}
+
+    private static Result exchange(String text, Modem.Speed speed, int noise, int echo, int claps, boolean both)
+            throws Exception {
+        Result r = run(text, speed, noise, 60, echo, claps, both);
+        equal(true, r.report().delivered());
+        return r;
+    }
+
+    private static Result run(String text, Modem.Speed speed, int noise, int distance, int echo, int claps, boolean both)
+            throws Exception {
+        SimAir air = new SimAir(15);
+        air.configure(noise, echo, distance);
+        CompletableFuture<Station.Report> doneA = new CompletableFuture<>(), doneB = new CompletableFuture<>();
+        CompletableFuture<String> atB = new CompletableFuture<>(), atA = new CompletableFuture<>();
+        AtomicInteger broken = new AtomicInteger(), clapsLeft = new AtomicInteger(claps);
+        Station.Listener listener = new Station.Listener() {
+            public void sending(Frame f, byte[] raw, int attempt) {
+                if (f.type() == Frame.Type.DATA && attempt == 1 && clapsLeft.getAndDecrement() > 0) {
+                    long at = air.now() + 400;
+                    Thread.startVirtualThread(() -> {
+                        while (air.now() < at) Thread.onSpinWait();
+                        air.clap();
+                    });
+                }
+            }
+            public void progress(char at, char from, int id, String[] parts, boolean complete) {
+                if (complete) (at == 'B' ? atB : atA).complete(String.join("", parts));
+            }
+            public void finished(char from, int id, Station.Report r) { (from == 'A' ? doneA : doneB).complete(r); }
+        };
+        Station a = new Station('A', air, listener), b = new Station('B', air, listener);
+        a.configure(speed, 12);
+        b.configure(speed, 12);
+        Receiver receiver = new Receiver((s, e, raw, f) -> {
+            if (f == null) broken.incrementAndGet();
+            a.hear(f, e - s);
+            b.hear(f, e - s);
+        });
+        receiver.configure(speed, 12);
+        a.start();
+        b.start();
+        air.start(receiver::feed);
+        try {
+            a.send(text);
+            if (both) b.send("Reply at the same time");
+            Station.Report report = doneA.get(40, TimeUnit.SECONDS);
+            if (report.delivered()) equal(text, atB.get(5, TimeUnit.SECONDS));
+            if (both) {
+                equal(true, doneB.get(40, TimeUnit.SECONDS).delivered());
+                equal("Reply at the same time", atA.get(5, TimeUnit.SECONDS));
+            }
+            return new Result(report, broken.get());
+        } finally {
+            a.close();
+            b.close();
+            air.close();
+        }
+    }
+
+    private static void equal(Object want, Object got) {
+        if (!want.equals(got)) throw new AssertionError("expected " + want + " but got " + got);
+    }
+
+    private static void check(String name, Check check) {
+        long t = System.nanoTime();
+        try {
+            check.run();
+            System.out.printf("ok    %s (%d ms)%n", name, (System.nanoTime() - t) / 1_000_000);
+        } catch (Throwable e) {
+            failures++;
+            System.out.printf("FAIL  %s: %s%n", name, e);
+        }
+    }
+}
