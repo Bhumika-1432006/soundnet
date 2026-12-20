@@ -18,6 +18,7 @@ public final class Engine {
     public enum Mode { SIM, LAPTOP, PAIR }
 
     private static final Path RESULTS = Path.of("results");
+    static final Path TRANSFERS = RESULTS.resolve("transfers.csv");
 
     private final Consumer<String> out;
     private final Map<Character, Station> stations = new LinkedHashMap<>();
@@ -198,7 +199,7 @@ public final class Engine {
     private synchronized void log(Station.Report r) {
         try {
             Files.createDirectories(RESULTS);
-            Path file = RESULTS.resolve("transfers.csv");
+            Path file = TRANSFERS;
             String header = Files.exists(file) ? "" :
                     "time,mode,speed,distance_cm,packet_bytes,message_bytes,packets,packets_sent,asked_again,no_reply,seconds,delivered\n";
             Files.writeString(file, header + String.format(Locale.ROOT, "%s,%s,%s,%d,%d,%d,%d,%d,%d,%d,%.2f,%s%n",

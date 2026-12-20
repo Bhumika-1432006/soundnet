@@ -39,13 +39,20 @@ async function api(path, body = {}) {
 }
 
 /* ---------- pages ---------- */
-$$('nav button').forEach(button => button.onclick = () => {
-  $$('nav button').forEach(b => b.removeAttribute('aria-current'));
-  button.setAttribute('aria-current', 'page');
-  $$('main').forEach(m => m.hidden = m.id !== button.dataset.page);
-  if (button.dataset.page !== 'recordings') player.pause();
-  if (button.dataset.page === 'both') cdma();
-});
+const onShow = {both: () => cdma()};          // what each page does when it opens
+
+function showPage() {
+  const wanted = location.hash.slice(2), page = $$('main').some(m => m.id === wanted) ? wanted : 'home';
+  $$('main').forEach(m => { m.hidden = m.id !== page; });
+  $('nav [aria-current]')?.removeAttribute('aria-current');
+  const link = $(`nav [data-page=${page}]`);
+  link.setAttribute('aria-current', 'page');
+  document.title = page === 'home' ? 'SoundNet' : `${link.textContent} - SoundNet`;
+  if (page !== 'recordings') player.pause();
+  scrollTo(0, 0);
+  onShow[page]?.();
+}
+addEventListener('hashchange', showPage);
 
 /* ---------- the sonogram ---------- */
 const BANDS = 96, KEEP = 270, SHOWN = 250 * 1024;

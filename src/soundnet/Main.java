@@ -118,6 +118,12 @@ public final class Main {
                     case "/api/measure" -> engine.measure();
                     case "/api/record" -> sound = engine.record(q);
                     case "/api/decode" -> reply = Recording.describe(Recording.fromPcm(sent));
+                    case "/api/crc" -> reply = Labs.crc(q);
+                    case "/api/crctrial" -> reply = Labs.crcTrial(q);
+                    case "/api/routes" -> reply = Labs.routes(q);
+                    case "/api/bucket" -> reply = Labs.bucket(q);
+                    case "/api/sockets" -> reply = Labs.sockets(q);
+                    case "/api/history" -> reply = Labs.history(Engine.TRANSFERS);
                     case "/api/cdma" -> reply = engine.cdma(q.getOrDefault("a", ""), q.getOrDefault("b", ""),
                             Math.max(0, Math.min(5, Double.parseDouble(q.getOrDefault("noise", "0")))));
                     default -> status = 404;

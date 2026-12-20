@@ -13,6 +13,9 @@
 5. Turn on airplane mode, switch to **Two laptops**, and let the examiner type a message and clap.
 6. Open **Two at once** and explain CDMA.
 7. Show the graph on **Measure**.
+8. If there is time, open **Error check**, **Routes**, **Traffic** or **Sockets** to show the lab programs. Let the examiner flip a bit or cut a link.
+
+Practise with the questions on the **Viva** page first.
 
 Always rehearse step 5 in the actual room. If real sound fails on the day, steps 1 to 4 show the same protocol code working.
 
@@ -66,12 +69,27 @@ Each symbol is kept long so that echoes fade and noise averages out. Normal spee
 **What does CDMA have to do with it?**
 It solves the sharing problem in another way: both sides may send together because their codes are orthogonal (multiply and add them and you get 0). That page is a calculation, not live sound. Say so if asked.
 
+**How does Bellman-Ford work?**
+Start with cost 0 for the source and infinity for the rest. In each round, check every link: if going through a neighbour is cheaper, use it. Stop when a round changes nothing. With n nodes, n - 1 rounds are always enough. See `BellmanFord.java`.
+
+**Why is the link cost the distance squared?**
+Sound energy spreads out and falls with the square of the distance. It also makes two short hops cheaper than one long one.
+
+**Does SoundNet really relay messages between laptops?**
+No. The Routes page calculates the path only. Real messages go directly from one laptop to the other.
+
+**How does the leaky bucket work?**
+Data enters at any rate, waits in a bucket of fixed size, and leaves at a fixed rate. If the bucket is full, the extra is dropped. See `LeakyBucket.java`.
+
+**Is the UDP loss on the Sockets page real?**
+No. The sockets are real, but data is hardly ever lost inside one laptop, so the program skips some datagrams on purpose.
+
 ## Graphs to make for the report
 
 - **Loss against noise:** run the experiment on the Measure page. Say that this one is simulated.
-- **Resends against distance:** use two laptops at 25, 50, 100, 200 and 300 cm. Set the distance slider, send the same message 5 times at each, then plot `results/transfers.csv`.
+- **Resends against distance:** use two laptops at 25, 50, 100, 200 and 300 cm. Set the distance slider, send the same message 5 times at each, then open **History** and choose **Real sound** for the graph and the CSV file.
 - **Speed against packet size:** repeat with 4, 8, 16 and 32 letters per packet.
 
 ## Read these files before the viva
 
-`Crc16.java`, `Frame.java`, `Modem.java` and `Station.java`. Together they are the whole idea.
+`Crc16.java`, `Frame.java`, `Modem.java` and `Station.java`. Together they are the whole idea. Then read `BellmanFord.java`, `LeakyBucket.java` and `Sockets.java`, which match your lab programs.

@@ -23,6 +23,29 @@ To run the checks:
 
 To make a copy that runs on a laptop without Java, run `package.bat "C:\path\to\jdk"` and copy the whole `dist\SoundNet` folder.
 
+## The pages
+
+![The home page, showing a message as tones](docs/home.jpg)
+
+| Page | What you can do |
+|---|---|
+| Home | Type a message and see and hear its tones |
+| Live | Send messages between two stations, clap, and inspect every packet |
+| Recordings | Save messages as audio files and read them back |
+| Tones | Follow one letter from bits to two tones, and play them |
+| Error check | Flip bits, follow the CRC-CCITT working, and try a million random packets |
+| Two at once | CDMA with two senders |
+| Routes | Move laptops around a hall and step through Bellman-Ford |
+| Traffic | Pour bursts into a leaky bucket and see what gets through |
+| Sockets | Send the same message over real TCP and UDP sockets |
+| Measure | Graph packets lost against noise |
+| History | See and download every transfer, with a graph by distance |
+| Viva | Practise 18 questions |
+
+Routes, Traffic and Two at once are calculations. They do not play sound.
+
+![Bellman-Ford finding a route between seven laptops](docs/routes.jpg)
+
 ## Use two laptops
 
 1. Start SoundNet on both. Choose **Two laptops, this one is A** on one and **this one is B** on the other.
@@ -68,6 +91,9 @@ text → packets → CRC → tones → speaker ))) air ))) mic → tones found �
 | Simulated air | Noise, echo, distance, claps, whistles | `SimAir.java` |
 | Recordings | Messages saved as audio files and read back | `Recording.java` |
 | Real air | Speaker and microphone | `RealAir.java` |
+| Routing | Bellman-Ford shortest paths | `BellmanFord.java` |
+| Traffic shaping | Leaky bucket | `LeakyBucket.java` |
+| Sockets | TCP and UDP client and server | `Sockets.java` |
 | CDMA | Two senders at once with Walsh codes (calculated, not played) | `Cdma.java` |
 
 Packet layout:
@@ -99,8 +125,10 @@ Longer tones collect more signal energy, so slower speeds survive more noise. Re
 |---|---|
 | 1, 2. Packets dropped | Noise and distance controls, Measure page |
 | 6. CDMA | Two at once page |
-| 7. CRC-CCITT | Every packet |
-| 9, 10. Client and server messaging | The same request and reply idea, with sound in place of sockets |
+| 7. CRC-CCITT | Every packet, and the Error check page |
+| Bellman-Ford | Routes page |
+| TCP and UDP sockets | Sockets page |
+| Leaky bucket | Traffic page |
 
 The [viva guide](docs/VIVA.md) has a demo order and likely questions.
 

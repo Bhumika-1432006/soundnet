@@ -102,6 +102,29 @@ public final class SelfTest {
         });
         check("a silent recording has no messages", () ->
                 equal(0, Recording.read(new float[Modem.RATE]).messages().size()));
+        check("Bellman-Ford finds the same costs as trying every path", SelfTest::routes);
+        check("Bellman-Ford refuses a negative loop", () -> {
+            try {
+                BellmanFord.run(2, List.of(new BellmanFord.Link(0, 1, -1)), 0);
+            } catch (IllegalArgumentException e) {
+                return;
+            }
+            throw new AssertionError("it was accepted");
+        });
+        check("leaky bucket matches a worked example and loses no bytes silently", () -> {
+            List<LeakyBucket.Second> r = LeakyBucket.run(new int[] {40, 120, 0}, 100, 30);
+            equal("[Second[arrived=40, dropped=0, sent=30, left=10], Second[arrived=120, dropped=30, sent=30, left=70], "
+                    + "Second[arrived=0, dropped=0, sent=30, left=40], Second[arrived=0, dropped=0, sent=30, left=10], "
+                    + "Second[arrived=0, dropped=0, sent=10, left=0]]", r.toString());
+            equal(160, r.stream().mapToInt(s -> s.sent() + s.dropped()).sum());
+        });
+        check("TCP delivers everything; UDP delivers all or loses pieces", () -> {
+            String text = "Same message, ನಮಸ್ಕಾರ, two sockets";
+            equal(text, Sockets.tcp(text).parts()[0]);
+            equal(text, String.join("", Sockets.udp(text, 12, 0, new java.util.Random(1)).parts()));
+            equal(true, Arrays.stream(Sockets.udp(text, 12, 100, new java.util.Random(1)).parts()).allMatch(p -> p == null));
+            equal(true, Arrays.asList(Sockets.udp(text, 12, 50, new java.util.Random(1)).parts()).contains(null));
+        });
         check("CDMA separates two senders and rejects a wrong code", SelfTest::cdma);
         System.out.println(failures == 0 ? "\nAll checks passed" : "\n" + failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);
@@ -165,6 +188,30 @@ public final class SelfTest {
             equal(1, got.size());
             if (got.get(0) == null || !Arrays.equals(data, got.get(0).data())) throw new AssertionError("bytes changed");
         }
+    }
+
+    private static void routes() {
+        java.util.Random random = new java.util.Random(3);
+        for (int test = 0; test < 200; test++) {
+            List<BellmanFord.Link> links = new ArrayList<>();
+            for (int a = 0; a < 6; a++) for (int b = a + 1; b < 6; b++) {
+                if (random.nextInt(100) < 45) links.add(new BellmanFord.Link(a, b, 1 + random.nextInt(20)));
+            }
+            List<BellmanFord.Round> rounds = BellmanFord.run(6, links, 0);
+            BellmanFord.Round last = rounds.get(rounds.size() - 1);
+            for (int to = 0; to < 6; to++) equal(cheapest(links, 0, to, 1), last.cost()[to]);
+        }
+    }
+
+    private static double cheapest(List<BellmanFord.Link> links, int at, int to, int visited) {
+        if (at == to) return 0;
+        double best = Double.POSITIVE_INFINITY;
+        for (BellmanFord.Link l : links) {
+            int next = l.a() == at ? l.b() : l.b() == at ? l.a() : -1;
+            if (next < 0 || (visited & 1 << next) != 0) continue;
+            best = Math.min(best, l.cost() + cheapest(links, next, to, visited | 1 << next));
+        }
+        return best;
     }
 
     private static void cdma() {

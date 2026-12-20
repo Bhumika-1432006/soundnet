@@ -11,30 +11,65 @@
 <header class="top">
   <h1>SoundNet</h1>
   <nav aria-label="Pages">
-    <button data-page="live" aria-current="page">Live</button>
-    <button data-page="recordings">Recordings</button>
-    <button data-page="both">Two at once</button>
-    <button data-page="measure">Measure</button>
+    <a href="#/home" data-page="home">Home</a>
+    <a href="#/live" data-page="live">Live</a>
+    <a href="#/recordings" data-page="recordings">Recordings</a>
+    <a href="#/tones" data-page="tones">Tones</a>
+    <a href="#/crc" data-page="crc">Error check</a>
+    <a href="#/both" data-page="both">Two at once</a>
+    <a href="#/routes" data-page="routes">Routes</a>
+    <a href="#/traffic" data-page="traffic">Traffic</a>
+    <a href="#/sockets" data-page="sockets">Sockets</a>
+    <a href="#/measure" data-page="measure">Measure</a>
+    <a href="#/history" data-page="history">History</a>
+    <a href="#/viva" data-page="viva">Viva</a>
   </nav>
-  <div class="mode">
-    <label for="mode">Sound travels through</label>
-    <select id="mode">
-      <option value="SIM">Simulated air</option>
-      <option value="LAPTOP">This laptop's speaker and mic</option>
-      <option value="PAIR-A">Two laptops, this one is A</option>
-      <option value="PAIR-B">Two laptops, this one is B</option>
-    </select>
-  </div>
 </header>
 
 <p id="notice" role="alert" hidden><span></span><button type="button">Dismiss</button></p>
 
-<main id="live">
+<main id="home">
+  <section class="hero">
+    <h2>Type something. This is what it sounds like.</h2>
+    <form id="home-form">
+      <label for="home-text">Your message</label>
+      <input id="home-text" maxlength="40" value="Hello, network" autocomplete="off">
+      <div class="row"><button class="send">Send it through the air</button><button type="button" id="home-play" class="stop">Hear it</button></div>
+    </form>
+  </section>
+  <div id="home-tones" class="score"></div>
+  <div class="index">
+    <section><h3>Send</h3>
+      <a href="#/live"><strong>Live</strong><span>Send messages between two stations and break them with a clap.</span></a>
+      <a href="#/recordings"><strong>Recordings</strong><span>Save a message as an audio file and read it back.</span></a></section>
+    <section><h3>How it works</h3>
+      <a href="#/tones"><strong>Tones</strong><span>Follow one letter from bits to sound.</span></a>
+      <a href="#/crc"><strong>Error check</strong><span>Flip bits and see CRC-CCITT catch them.</span></a>
+      <a href="#/both"><strong>Two at once</strong><span>CDMA lets two senders share the air.</span></a></section>
+    <section><h3>Networks</h3>
+      <a href="#/routes"><strong>Routes</strong><span>Bellman-Ford finds a path across a hall of laptops.</span></a>
+      <a href="#/traffic"><strong>Traffic</strong><span>A leaky bucket smooths a burst.</span></a>
+      <a href="#/sockets"><strong>Sockets</strong><span>The same message over real TCP and UDP.</span></a></section>
+    <section><h3>Results</h3>
+      <a href="#/measure"><strong>Measure</strong><span>Packets lost against noise.</span></a>
+      <a href="#/history"><strong>History</strong><span>Every message sent, ready for your report.</span></a>
+      <a href="#/viva"><strong>Viva</strong><span>Practise the questions you may be asked.</span></a></section>
+  </div>
+</main>
+
+<main id="live" hidden>
   <section class="sonogram" aria-label="Sound in the air right now">
     <canvas id="air"></canvas>
   </section>
 
   <section class="controls" aria-label="Conditions">
+    <label>Sound travels through
+    <select id="mode">
+      <option value="SIM">Simulated air</option>
+      <option value="LAPTOP">This laptop's speaker and mic</option>
+      <option value="PAIR-A">Two laptops, this one is A</option>
+      <option value="PAIR-B">Two laptops, this one is B</option>
+    </select></label>
     <div class="disturb sim-only">
       <button id="clap" type="button">Clap</button>
       <button id="whistle" type="button">Whistle</button>
@@ -128,6 +163,105 @@
   </section>
 </main>
 
+<main id="tones" hidden>
+  <div class="intro">
+    <h2>One letter, two tones</h2>
+    <p>Every letter is 8 bits. The first 4 bits pick a low tone and the last 4 pick a high tone, and both play together. Sixteen tones of each kind are enough for all 256 values.</p>
+  </div>
+  <form class="controls" id="tone-form">
+    <label>Message <input id="tone-text" maxlength="12" value="SoundNet" autocomplete="off"></label>
+    <div class="row"><button class="send" type="button" id="tone-one">Play this letter</button><button class="stop" type="button" id="tone-all">Play the message slowly</button></div>
+  </form>
+  <div class="panel">
+    <div id="tone-letters" class="keys" role="group" aria-label="Choose a letter"></div>
+    <div id="tone-facts" class="facts"></div>
+    <h3>Low tones, first 4 bits</h3><div id="tone-low" class="keys piano a"></div>
+    <h3>High tones, last 4 bits</h3><div id="tone-high" class="keys piano b"></div>
+    <h3>The two tones added together, first 8 milliseconds</h3><div id="tone-wave" class="wave"></div>
+  </div>
+</main>
+
+<main id="crc" hidden>
+  <div class="intro">
+    <h2>Damage a packet and try to fool the CRC</h2>
+    <p>The sender divides the message by the CRC-CCITT generator, 0x1021, and adds the 16-bit remainder to the end. The receiver divides again and compares. Select any bit to flip it.</p>
+  </div>
+  <form class="controls" id="crc-form">
+    <label>Message <input id="crc-text" maxlength="16" value="NETWORK" autocomplete="off"></label>
+    <div class="row"><button type="button" class="stop" id="crc-one">Flip a random bit</button><button type="button" class="stop" id="crc-burst">Add a 16-bit burst</button><button type="button" class="stop" id="crc-reset">Undo all damage</button></div>
+  </form>
+  <div class="panel">
+    <div id="crc-bits"></div>
+    <p id="crc-verdict" class="verdict" aria-live="polite"></p>
+    <div class="split">
+      <div><h3>The receiver's working</h3><div class="scroll" id="crc-working"></div></div>
+      <div><h3>Can it ever be fooled?</h3>
+        <p>Yes, but rarely. Replace the whole packet with random bits, and about 1 in 65,536 passes by luck. Try a million and count.</p>
+        <button type="button" class="send" id="crc-trial">Try a million random packets</button><p id="crc-trial-out" class="why" aria-live="polite"></p></div>
+    </div>
+  </div>
+</main>
+
+<main id="routes" hidden>
+  <div class="intro">
+    <h2>Pass it on across the hall</h2>
+    <p>No laptop can shout across the whole hall, so others relay the message. Sound energy falls with distance squared, so that is the cost of each link. Bellman-Ford finds the cheapest route. This page calculates routes; it does not play sound.</p>
+  </div>
+  <form class="controls" id="route-form">
+    <label>From <select id="route-from"></select></label>
+    <label>To <select id="route-to"></select></label>
+    <label>Hearing range <output id="route-range-out"></output><input type="range" id="route-range" min="20" max="80" value="46"></label>
+    <div class="row"><button type="button" class="stop" id="route-back">Previous round</button><button type="button" class="send" id="route-next">Next round</button><button type="button" class="stop" id="route-reset">Reset the hall</button></div>
+  </form>
+  <div class="split wide">
+    <div class="map"><svg id="route-map" viewBox="0 0 1000 560" role="group" aria-label="Laptops in a hall"></svg><p>Drag a laptop, or focus it and use the arrow keys. Select a link to cut it or repair it.</p></div>
+    <div><h3 id="route-title"></h3><p id="route-said" class="verdict" aria-live="polite"></p><div class="scroll" id="route-table"></div>
+      <p class="why empty">Each number is the cheapest cost known so far. The letter in brackets is the laptop just before it. Green means it got cheaper in that round.</p></div>
+  </div>
+</main>
+
+<main id="traffic" hidden>
+  <div class="intro">
+    <h2>Pour in a burst, get out a steady stream</h2>
+    <p>Data arrives in bursts but the network wants a steady flow. The leaky bucket holds what it can, sends at a fixed rate, and drops whatever overflows.</p>
+  </div>
+  <form class="controls" id="bucket-form">
+    <label class="long">Bytes arriving each second <input id="bucket-arrivals" value="40, 0, 120, 20, 0, 90, 60, 0" autocomplete="off"></label>
+    <label>Bucket size <output id="bucket-size-out"></output><input type="range" id="bucket-size" min="10" max="300" step="10" value="100"></label>
+    <label>Leaks per second <output id="bucket-rate-out"></output><input type="range" id="bucket-rate" min="5" max="150" step="5" value="30"></label>
+    <div class="row"><button type="button" class="stop" data-flow="30, 30, 30, 30, 30, 30">Steady</button><button type="button" class="stop" data-flow="0, 150, 0, 0, 150, 0, 0">Bursts</button><button type="button" class="stop" data-flow="90, 90, 90, 90, 90">Flood</button></div>
+  </form>
+  <div class="split bucket">
+    <div><div id="bucket-drawing"></div>
+      <label class="scrub"><span id="bucket-now"></span><input type="range" id="bucket-at" min="0" value="0"></label>
+      <button type="button" class="send" id="bucket-play">Play</button></div>
+    <div><p id="bucket-said" class="verdict" aria-live="polite"></p><div id="bucket-chart"></div><div class="scroll" id="bucket-table"></div></div>
+  </div>
+</main>
+
+<main id="sockets" hidden>
+  <div class="intro">
+    <h2>The same message over TCP and UDP</h2>
+    <p>These are real Java sockets, with the client and the server both inside this laptop. Data is hardly ever lost inside one laptop, so SoundNet throws away some UDP datagrams on purpose to show what happens.</p>
+  </div>
+  <form class="controls" id="socket-form">
+    <label class="long">Message <input id="socket-text" maxlength="100" value="Meet me at the library at five, bring the notes." autocomplete="off"></label>
+    <label>UDP datagrams lost <output id="socket-loss-out"></output><input type="range" id="socket-loss" min="0" max="100" step="5" value="30"></label>
+    <div class="row"><button class="send">Send both ways</button></div>
+  </form>
+  <div class="split panel" id="socket-out"><div><h3>TCP</h3><p class="empty">Send the message to see each step.</p></div><div><h3>UDP</h3><p class="empty">Send the message to see each step.</p></div></div>
+  <div class="panel scroll"><table>
+    <thead><tr><th></th><th>TCP</th><th>UDP</th><th>SoundNet</th></tr></thead>
+    <tbody>
+      <tr><td>Connection first</td><td>Yes, three-way handshake</td><td>No</td><td>No</td></tr>
+      <tr><td>Numbers its data</td><td>Yes, every byte</td><td>No</td><td>Yes, every packet</td></tr>
+      <tr><td>Resends what is lost</td><td>Yes</td><td>No</td><td>Yes, up to 10 tries</td></tr>
+      <tr><td>Data in flight</td><td>Sliding window</td><td>No limit of its own</td><td>One packet (stop-and-wait)</td></tr>
+      <tr><td>Error check</td><td>16-bit checksum</td><td>16-bit checksum</td><td>CRC-CCITT, 16 bits</td></tr>
+      <tr><td>Good for</td><td>Web pages, files, email</td><td>Calls, games, DNS</td><td>Rooms with no network</td></tr>
+    </tbody></table></div>
+</main>
+
 <main id="both" hidden>
   <div class="intro">
     <h2>Two people talk at once, and both are understood</h2>
@@ -153,6 +287,26 @@
   <p class="aside">Every message sent on the live page is also saved, with its distance and speed, in <code>results/transfers.csv</code>. Use that file for your error against distance graph.</p>
 </main>
 
+<main id="history" hidden>
+  <div class="intro">
+    <h2>Every message you have sent</h2>
+    <p>SoundNet saves each transfer from the Live page. Simulated and real transfers are shown separately so your report does not mix them.</p>
+  </div>
+  <form class="controls" id="history-form">
+    <label>Show <select id="history-mode"><option value="SIM">Simulated air</option><option value="REAL">Real sound</option></select></label>
+    <div class="row"><button type="button" class="stop" id="history-refresh">Refresh</button><a class="stop" id="history-save" download="soundnet-transfers.csv">Download everything as CSV</a></div>
+  </form>
+  <div class="panel"><p id="history-said" class="verdict"></p><div id="history-chart"></div><div class="scroll" id="history-table"></div></div>
+</main>
+
+<main id="viva" hidden>
+  <div class="intro">
+    <h2>Practise before the examiner asks</h2>
+    <p>Pick an answer, then say the reason out loud before you read it. The questions come in a new order each time.</p>
+  </div>
+  <div class="panel quiz" id="quiz"></div>
+</main>
+
 <dialog id="inspector" aria-labelledby="inspector-title">
   <form method="dialog"><h2 id="inspector-title"></h2><button>Close</button></form>
   <p id="inspector-verdict"></p>
@@ -160,5 +314,6 @@
   <div class="scroll"><table><thead><tr><th>Part</th><th>Sent</th><th>Heard</th><th>Meaning</th><th>Low tone</th><th>High tone</th></tr></thead><tbody id="inspector-bytes"></tbody></table></div>
 </dialog>
 <script src="app.js"></script>
+<script src="labs.js"></script>
 </body>
 </html>
