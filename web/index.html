@@ -12,6 +12,7 @@
   <h1>SoundNet</h1>
   <nav aria-label="Pages">
     <button data-page="live" aria-current="page">Live</button>
+    <button data-page="recordings">Recordings</button>
     <button data-page="both">Two at once</button>
     <button data-page="measure">Measure</button>
   </nav>
@@ -84,6 +85,47 @@
       <p class="away">Station B is on the other laptop.</p>
     </section>
   </div>
+</main>
+
+<main id="recordings" hidden>
+  <div class="intro">
+    <h2>Play a recording, read the message</h2>
+    <p>Keep a message as an audio file, or open one you recorded on your phone. Nobody can answer a recording with “send again”, so a damaged packet leaves a gap unless the message was said more than once.</p>
+  </div>
+  <div class="rec-choose">
+    <form id="rec-form">
+      <h3>Make a recording</h3>
+      <label for="rec-text">Message</label>
+      <textarea id="rec-text" rows="2" maxlength="240">This message was saved as sound.</textarea>
+      <div class="rec-options">
+        <label>Speed <select id="rec-speed"><option value="CAREFUL">Careful</option><option value="NORMAL" selected>Normal</option><option value="FAST">Fast</option></select></label>
+        <label>Say it <select id="rec-times"><option value="1">Once</option><option value="2">Twice</option><option value="3">Three times</option></select></label>
+        <label>Noise <select id="rec-noise"><option value="0">None</option><option value="25" selected>Quiet room</option><option value="60">Noisy room</option><option value="100">Too loud to read</option></select></label>
+        <label class="tick"><input type="checkbox" id="rec-clap"> Clap during one packet</label>
+      </div>
+      <button class="send">Make recording</button>
+    </form>
+    <section aria-labelledby="rec-open-title">
+      <h3 id="rec-open-title">Open a recording</h3>
+      <label id="rec-drop">Choose an audio file, or drop it here<span>WAV, MP3 or M4A, up to 3 minutes</span>
+        <input type="file" id="rec-file" accept="audio/*,.m4a,.wav,.mp3,.ogg,.webm"></label>
+      <p>Or try a sample. These were made with SoundNet's simulated air.</p>
+      <div class="samples">
+        <button type="button" data-file="sample-clear.wav">Clear</button>
+        <button type="button" data-file="sample-noisy.wav">Noisy room</button>
+        <button type="button" data-file="sample-clap.wav">Clap, said once</button>
+        <button type="button" data-file="sample-clap-twice.wav">Clap, said twice</button>
+      </div>
+    </section>
+  </div>
+  <section id="rec-result" aria-label="The open recording" hidden>
+    <div class="rec-bar"><strong id="rec-name"></strong><audio id="rec-audio" controls></audio><a id="rec-save">Save audio file</a></div>
+    <div class="sonogram"><canvas id="rec-air" role="img" aria-label="Sound in the recording, with the letters it carries"></canvas></div>
+    <div class="rec-read">
+      <div><h3>Message</h3><div id="rec-text-out" aria-live="polite"></div><p id="rec-verdict"></p></div>
+      <div><h3>Packets in this recording</h3><ol id="rec-packets"></ol></div>
+    </div>
+  </section>
 </main>
 
 <main id="both" hidden>

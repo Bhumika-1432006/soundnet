@@ -26,6 +26,7 @@ public final class Receiver {
     private long written, search;
     private volatile Modem.Speed speed = Modem.Speed.NORMAL;
     private volatile int usualData = 12;
+    private boolean searchInsideDamage;
 
     // State while a packet is being read; dataStart < 0 means still searching.
     private long dataStart = -1;
@@ -48,6 +49,12 @@ public final class Receiver {
         this.speed = speed;
         this.usualData = usualData;
     }
+
+    /**
+     * A damaged length makes us read too far, over the packet that follows. With this on, the search
+     * goes back to just after the damaged packet's chirp. Meant for recordings, where time does not matter.
+     */
+    void searchInsideDamage() { searchInsideDamage = true; }
 
     public void feed(float[] block) {
         for (int from = 0; from < block.length; from += BLOCK) {          // never outrun the ring buffer
@@ -97,10 +104,10 @@ public final class Receiver {
         }
         if (best < THRESHOLD) {
             search += LAGS;
+        } else if (at > LAGS - 1024) {
+            search += at - 512;                          // the real peak may lie past the edge: look again, centred
         } else if (!sweepsAllTheWay(x, at)) {
             search += at + 256;                          // speech or a whistle, not our chirp
-        } else if (at > LAGS - 1024) {
-            search += at - 512;                          // peak is near the edge: look again, centred
         } else {
             dataStart = search + at + Modem.CHIRP;
             lockedSpeed = speed;
@@ -141,9 +148,10 @@ public final class Receiver {
         if (count == expected) {
             byte[] raw = Arrays.copyOf(bytes, count);
             long start = dataStart - Modem.CHIRP, end = dataStart + (long) count * n;
+            Frame frame = Frame.decode(raw);
+            search = frame == null && searchInsideDamage ? dataStart : end - 256;
             dataStart = -1;
-            search = end - 256;
-            listener.onPacket(start, end, raw, Frame.decode(raw));
+            listener.onPacket(start, end, raw, frame);
         }
         return true;
     }

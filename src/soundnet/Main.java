@@ -25,7 +25,7 @@ public final class Main {
     private static final List<BlockingQueue<String>> SCREENS = new CopyOnWriteArrayList<>();
     private static final Map<String, String> TYPES = Map.of(
             "html", "text/html; charset=utf-8", "css", "text/css; charset=utf-8",
-            "js", "text/javascript; charset=utf-8", "svg", "image/svg+xml");
+            "js", "text/javascript; charset=utf-8", "svg", "image/svg+xml", "wav", "audio/wav");
 
     public static void main(String[] args) throws Exception {
         int port = args.length > 0 ? Integer.parseInt(args[0]) : 8095;
@@ -102,16 +102,22 @@ public final class Main {
                 return;
             }
             int status = 200;
-            String reply = "{}";
+            String reply = "{}", path = x.getRequestURI().getPath();
+            byte[] sound = null;
             try {
-                Map<String, String> q = form(new String(x.getRequestBody().readNBytes(10_000), StandardCharsets.UTF_8));
-                switch (x.getRequestURI().getPath()) {
+                // Only a recording is big. One extra byte lets the length check notice a file that is too long.
+                boolean file = path.equals("/api/decode");
+                byte[] sent = x.getRequestBody().readNBytes(file ? Recording.MAX_SECONDS * Modem.RATE * 2 + 1 : 10_000);
+                Map<String, String> q = file ? Map.of() : form(new String(sent, StandardCharsets.UTF_8));
+                switch (path) {
                     case "/api/mode" -> engine.open(Engine.Mode.valueOf(q.get("mode")), station(q.get("me")));
                     case "/api/settings" -> engine.configure(q);
                     case "/api/send" -> engine.send(station(q.get("from")), q.getOrDefault("text", ""));
                     case "/api/cancel" -> engine.cancel();
                     case "/api/disturb" -> engine.disturb(q.getOrDefault("what", "clap"));
                     case "/api/measure" -> engine.measure();
+                    case "/api/record" -> sound = engine.record(q);
+                    case "/api/decode" -> reply = Recording.describe(Recording.fromPcm(sent));
                     case "/api/cdma" -> reply = engine.cdma(q.getOrDefault("a", ""), q.getOrDefault("b", ""),
                             Math.max(0, Math.min(5, Double.parseDouble(q.getOrDefault("noise", "0")))));
                     default -> status = 404;
@@ -120,8 +126,8 @@ public final class Main {
                 status = 400;
                 reply = Json.object("error", e.getMessage() == null ? "That did not work." : e.getMessage());
             }
-            byte[] body = reply.getBytes(StandardCharsets.UTF_8);
-            x.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+            byte[] body = sound != null ? sound : reply.getBytes(StandardCharsets.UTF_8);
+            x.getResponseHeaders().set("Content-Type", sound != null ? "audio/wav" : "application/json; charset=utf-8");
             x.sendResponseHeaders(status, body.length);
             x.getResponseBody().write(body);
         }

@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -18,8 +17,6 @@ import java.util.function.Consumer;
 public final class Engine {
     public enum Mode { SIM, LAPTOP, PAIR }
 
-    private static final int BANDS = 96, WINDOW = 2048;
-    private static final double LOWEST = 1200, HIGHEST = 7900;
     private static final Path RESULTS = Path.of("results");
 
     private final Consumer<String> out;
@@ -32,11 +29,7 @@ public final class Engine {
     private int noise = 25, echo = 15, distance = 60, dataSize = 12;
     private Modem.Speed speed = Modem.Speed.NORMAL;
 
-    // Spectrogram state, used only on the thread that delivers sound.
-    private final Fft fft = new Fft(WINDOW);
-    private final float[] window = new float[WINDOW];
-    private double loudest = -20;
-    private long heard;
+    private Sonogram sonogram;
 
     public Engine(Consumer<String> out) { this.out = out; }
 
@@ -46,7 +39,7 @@ public final class Engine {
         stations.clear();
         mode = wanted;
         me = station;
-        heard = 0;
+        sonogram = new Sonogram(mode == Mode.SIM ? 34 : 8);
         air = mode == Mode.SIM ? new SimAir(1) : new RealAir(this::error);
         receiver = new Receiver(new Receiver.Listener() {
             @Override
@@ -105,28 +98,8 @@ public final class Engine {
 
     private void hear(float[] block) {
         receiver.feed(block);
-        int n = Math.min(block.length, WINDOW);
-        System.arraycopy(window, n, window, 0, WINDOW - n);
-        System.arraycopy(block, block.length - n, window, WINDOW - n, n);
-        heard += block.length;
-        double[] re = new double[WINDOW], im = new double[WINDOW];
-        for (int i = 0; i < WINDOW; i++) re[i] = window[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / WINDOW));
-        fft.forward(re, im);
-        double[] db = new double[BANDS];
-        double peak = -200;
-        for (int b = 0; b < BANDS; b++) {
-            int from = (int) Math.round((LOWEST + (HIGHEST - LOWEST) * b / BANDS) * WINDOW / Modem.RATE);
-            int to = (int) Math.round((LOWEST + (HIGHEST - LOWEST) * (b + 1) / BANDS) * WINDOW / Modem.RATE);
-            double power = 1e-12;
-            for (int k = from; k < Math.max(to, from + 1); k++) power = Math.max(power, re[k] * re[k] + im[k] * im[k]);
-            db[b] = 10 * Math.log10(power);
-            peak = Math.max(peak, db[b]);
-        }
-        loudest += (peak > loudest ? 0.25 : 0.004) * (peak - loudest);
-        double top = Math.max(loudest, mode == Mode.SIM ? 34 : 8);    // keeps a quiet room looking quiet
-        byte[] column = new byte[BANDS];
-        for (int b = 0; b < BANDS; b++) column[b] = (byte) Math.max(0, Math.min(255, (db[b] - top + 38) / 38 * 255));
-        out.accept(Json.object("e", "air", "i", heard - WINDOW / 2, "s", Base64.getEncoder().encodeToString(column)));
+        String column = sonogram.column(block);
+        out.accept(Json.object("e", "air", "i", sonogram.position(), "s", column));
     }
 
     private void apply() {
@@ -157,11 +130,15 @@ public final class Engine {
     public synchronized void send(char from, String text) {
         Station station = stations.get(from);
         if (station == null) throw new IllegalArgumentException("Station " + from + " is on the other laptop.");
+        checkText(text);
+        station.send(text);
+    }
+
+    private static void checkText(String text) {
         if (text.isBlank()) throw new IllegalArgumentException("Type a message first.");
         if (text.getBytes(StandardCharsets.UTF_8).length > 240) {
             throw new IllegalArgumentException("Keep the message under 240 characters. Sound is slow.");
         }
-        station.send(text);
     }
 
     public synchronized void cancel() { stations.values().forEach(Station::cancel); }
@@ -182,6 +159,14 @@ public final class Engine {
                 "outWrong", Cdma.despread(mix, Cdma.CODE_WRONG),
                 "textA", new String(Cdma.decide(outA, dataA.length), StandardCharsets.UTF_8),
                 "textB", new String(Cdma.decide(outB, dataB.length), StandardCharsets.UTF_8));
+    }
+
+    /** Turns a message into a .wav file. */
+    public byte[] record(Map<String, String> q) {
+        String text = q.getOrDefault("text", "");
+        checkText(text);
+        return Recording.toWav(Recording.make(text, 'A', Modem.Speed.valueOf(q.getOrDefault("speed", "NORMAL")), 12,
+                number(q, "times", 1, 1, 3), number(q, "noise", 0, 0, 100), "true".equals(q.get("clap"))));
     }
 
     /** Runs the noise experiment in the background and streams each point to the dashboard. */

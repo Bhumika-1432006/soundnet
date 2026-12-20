@@ -118,13 +118,10 @@ public final class Station {
             for (int attempt = 1; attempt <= MAX_TRIES && !ok && !cancelled; attempt++) {
                 say(frame, attempt);
                 sent++;
-                Frame.Type answer = waitForAnswer(id, seq);
+                Frame.Type answer = waitForAnswer(id, seq, backoff(attempt));
                 if (answer == Frame.Type.ACK) ok = true;
                 else if (answer == Frame.Type.NAK) naks++;
-                else {
-                    timeouts++;
-                    pause(random.nextInt(250));              // random wait, like Ethernet, to break ties
-                }
+                else timeouts++;
             }
         }
         double seconds = (air.now() - began) / 1000.0;
@@ -132,9 +129,15 @@ public final class Station {
         listener.finished(name, id, new Report(ok, parts.size(), sent, naks, timeouts, bytes, seconds));
     }
 
-    /** ACK, NAK, or null when nobody answered in time. */
-    private Frame.Type waitForAnswer(int id, int seq) throws InterruptedException {
-        long deadline = air.now() + answerTime();
+    /**
+     * Extra random wait in milliseconds before trying again, like Ethernet. The range doubles after every
+     * failed try, up to 2 seconds, so two stations that collided soon stop overlapping.
+     */
+    private int backoff(int attempt) { return random.nextInt(250 << Math.min(attempt - 1, 3)); }
+
+    /** ACK, NAK, or null when nobody answered in time. Keeps listening during the extra wait. */
+    private Frame.Type waitForAnswer(int id, int seq, int extra) throws InterruptedException {
+        long deadline = air.now() + answerTime() + extra;
         while (air.now() < deadline) {
             Event event = inbox.poll(2, TimeUnit.MILLISECONDS);
             if (event instanceof Send s) {
@@ -145,7 +148,7 @@ public final class Station {
                 if (f.type() == Frame.Type.ACK && f.messageId() == id && f.seq() == seq) return Frame.Type.ACK;
                 if (f.type() == Frame.Type.DATA) {
                     accept(f);                               // the other side is talking too: answer it
-                    deadline = air.now() + answerTime();
+                    deadline = air.now() + answerTime() + extra;
                 }
             }
         }

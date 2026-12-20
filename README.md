@@ -37,6 +37,20 @@ If nothing arrives:
 - Turn off microphone noise reduction and audio enhancements. They treat the tones as noise and remove them.
 - Choose the **Careful** speed.
 
+## Use recordings
+
+The **Recordings** page needs no live speaker or microphone.
+
+- **Make a recording:** type a message and save it as a WAV file, with noise or a clap if you want.
+- **Open a recording:** choose a WAV, MP3 or M4A file, such as one from a phone. SoundNet works out the speed, shows every packet and reads the message.
+- **Try a sample:** four are included. They were made with SoundNet's simulated air.
+
+To try real sound, play a recording on the laptop, record it with a phone, and open the phone's file. Hold the phone close and turn off its noise reduction.
+
+A recording is one-way, so nobody can ask for a damaged packet again. Say the message twice and the second copy fills the gap.
+
+![A recording with one packet damaged by a clap](docs/recordings.jpg)
+
 ## How it works
 
 ```
@@ -52,6 +66,7 @@ text → packets → CRC → tones → speaker ))) air ))) mic → tones found �
 | Finding a packet | A rising chirp marks the start | `Receiver.java` |
 | Reliability | Stop-and-wait ARQ: ACK, NAK, timeout, random wait | `Station.java` |
 | Simulated air | Noise, echo, distance, claps, whistles | `SimAir.java` |
+| Recordings | Messages saved as audio files and read back | `Recording.java` |
 | Real air | Speaker and microphone | `RealAir.java` |
 | CDMA | Two senders at once with Walsh codes (calculated, not played) | `Cdma.java` |
 

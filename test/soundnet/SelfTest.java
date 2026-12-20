@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
 
 /** Runs every check without any extra library: java soundnet.SelfTest */
 public final class SelfTest {
@@ -25,6 +26,19 @@ public final class SelfTest {
             equal("B 200 3 9", g.from() + " " + g.messageId() + " " + g.seq() + " " + g.total());
         });
         check("all 256 byte values survive as sound", SelfTest::everyByte);
+        check("a packet is found wherever it starts", () -> {
+            float[] wave = Modem.modulate(new Frame(Frame.Type.ACK, 'A', 1, 0, 1, new byte[0]).encode(), Modem.Speed.FAST);
+            long found = IntStream.range(4050, 8250).parallel().filter(start -> {
+                AtomicInteger good = new AtomicInteger();
+                Receiver receiver = new Receiver((s, e, raw, f) -> { if (f != null) good.incrementAndGet(); });
+                receiver.configure(Modem.Speed.FAST, 12);
+                receiver.feed(new float[start]);
+                receiver.feed(wave);
+                receiver.feed(new float[9000]);
+                return good.get() == 1;
+            }).count();
+            equal(4200L, found);
+        });
         check("text splits without breaking characters", () -> {
             StringBuilder joined = new StringBuilder();
             for (byte[] p : Station.split("ನಮಸ್ಕಾರ hello 👋🏽", 8)) {
@@ -62,6 +76,32 @@ public final class SelfTest {
             receiver.feed(noise);
             equal(0, good.get());
         });
+        for (Modem.Speed speed : Modem.Speed.values()) {
+            check("recording is read back at the right speed, " + speed, () -> {
+                Recording.Reading r = saveAndRead("Kept as a file, ನಮಸ್ಕಾರ", speed, 1, 25, false);
+                equal(speed, r.speed());
+                equal("Kept as a file, ನಮಸ್ಕಾರ", r.messages().get(0).text());
+            });
+        }
+        check("a clap leaves a gap in a recording, and saying it twice fills the gap", () -> {
+            IntStream.range(0, 20).parallel().forEach(i -> {
+                Recording.Reading once = saveAndRead("Nobody can ask for this again", Modem.Speed.NORMAL, 1, 20, true);
+                equal(false, once.messages().get(0).complete());
+                Recording.Reading twice = saveAndRead("Nobody can ask for this again", Modem.Speed.NORMAL, 2, 20, true);
+                equal("Nobody can ask for this again", twice.messages().get(0).text());
+            });
+        });
+        check("a damaged short packet does not hide its repeat", () ->
+                IntStream.range(0, 20).parallel().forEach(i ->
+                        equal("Hi", saveAndRead("Hi", Modem.Speed.FAST, 2, 20, true).messages().get(0).text())));
+        check("a recording cut off in the middle keeps the packets before the cut", () -> {
+            float[] whole = Recording.make("First part, second part", 'A', Modem.Speed.NORMAL, 12, 1, 10, false);
+            Recording.Reading r = Recording.read(Arrays.copyOf(whole, whole.length * 2 / 3));
+            equal("First part, ", r.messages().get(0).parts()[0]);
+            equal(false, r.messages().get(0).complete());
+        });
+        check("a silent recording has no messages", () ->
+                equal(0, Recording.read(new float[Modem.RATE]).messages().size()));
         check("CDMA separates two senders and rejects a wrong code", SelfTest::cdma);
         System.out.println(failures == 0 ? "\nAll checks passed" : "\n" + failures + " FAILED");
         System.exit(failures == 0 ? 0 : 1);
@@ -135,6 +175,11 @@ public final class SelfTest {
         equal("B here", new String(Cdma.decide(Cdma.despread(mix, Cdma.CODE_B), b.length)));
         for (double v : Cdma.despread(Cdma.mix(Cdma.spread(a, Cdma.CODE_A, bits), Cdma.spread(b, Cdma.CODE_B, bits), 0, 1),
                 Cdma.CODE_WRONG)) if (Math.abs(v) > 1e-9) throw new AssertionError("wrong code heard something");
+    }
+
+    private static Recording.Reading saveAndRead(String text, Modem.Speed speed, int times, int noise, boolean clap) {
+        byte[] wav = Recording.toWav(Recording.make(text, 'A', speed, 12, times, noise, clap));
+        return Recording.read(Recording.fromPcm(Arrays.copyOfRange(wav, 44, wav.length)));
     }
 
     private record Result(Station.Report report, int broken) {}

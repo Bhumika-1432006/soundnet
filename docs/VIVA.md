@@ -9,11 +9,12 @@
 1. Stay on **Simulated air** and send a message. Point at the letters under the tones.
 2. Send again and press **Clap** while a packet is in the air. It turns red, B asks for it again, and the message still arrives.
 3. Select the red packet. Show the two CRC values that do not match, and the exact bytes that changed.
-4. Turn on airplane mode, switch to **Two laptops**, and let the examiner type a message and clap.
-5. Open **Two at once** and explain CDMA.
-6. Show the graph on **Measure**.
+4. Open **Recordings** and play **Clap, said once**. The message has a gap. Play **Clap, said twice**: the repeat fills it.
+5. Turn on airplane mode, switch to **Two laptops**, and let the examiner type a message and clap.
+6. Open **Two at once** and explain CDMA.
+7. Show the graph on **Measure**.
 
-Always rehearse step 4 in the actual room. If real sound fails on the day, steps 1 to 3 show the same protocol code working.
+Always rehearse step 5 in the actual room. If real sound fails on the day, steps 1 to 4 show the same protocol code working.
 
 ## Likely questions
 
@@ -45,13 +46,19 @@ Sound is a shared, one-at-a-time medium. If both sides made sound together they 
 The sender times out and sends the packet again. The receiver sees the same packet number, does not store it twice, and repeats the ACK. That is why packets need numbers.
 
 **What if both start talking at once?**
-The packets collide and both are damaged or unanswered. Each side waits a random extra time before trying again, the same idea as Ethernet backoff.
+The packets collide and both are damaged or unanswered. Each side waits a random extra time before trying again. The range doubles after each failed try, up to 2 seconds, the same idea as Ethernet backoff.
 
 **Which OSI layers did you build?**
 Physical (tones), data link (framing, CRC, ARQ), and a small part of transport (splitting a message and putting it back in order).
 
 **How is it like TCP and UDP?**
 It has numbering, acknowledgements and resending like TCP. Without those it would behave like UDP.
+
+**Why can a recording lose a packet when a live message does not?**
+A recording is one-way. There is no ACK or NAK, so the only protection is to say the message more than once. UDP broadcasts have the same problem.
+
+**Were the sample recordings made with a microphone?**
+No. SoundNet made them with its simulated air. Say so if asked. A file recorded on a phone is real sound.
 
 **Why is it so slow?**
 Each symbol is kept long so that echoes fade and noise averages out. Normal speed is 48000 / 2048 = 23 bytes a second before headers, acknowledgements and waiting.

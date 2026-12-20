@@ -23,11 +23,13 @@ $('#notice button').onclick = () => notice('');
 async function api(path, body = {}) {
   let reply;
   try {
-    reply = await fetch('/api/' + path, {method: 'POST', headers: {'X-SoundNet': '1'}, body: new URLSearchParams(body)});
+    reply = await fetch('/api/' + path, {method: 'POST', headers: {'X-SoundNet': '1'},
+      body: ArrayBuffer.isView(body) ? body : new URLSearchParams(body)});
   } catch {
     notice('SoundNet has stopped. Start it again, and this page reconnects by itself.');
     return null;
   }
+  if (reply.ok && reply.headers.get('Content-Type') === 'audio/wav') return reply.blob();
   const data = await reply.json().catch(() => ({}));
   if (!reply.ok) {
     notice(data.error || 'That did not work.');
@@ -41,11 +43,11 @@ $$('nav button').forEach(button => button.onclick = () => {
   $$('nav button').forEach(b => b.removeAttribute('aria-current'));
   button.setAttribute('aria-current', 'page');
   $$('main').forEach(m => m.hidden = m.id !== button.dataset.page);
+  if (button.dataset.page !== 'recordings') player.pause();
   if (button.dataset.page === 'both') cdma();
 });
 
 /* ---------- the sonogram ---------- */
-const canvas = $('#air'), pen = canvas.getContext('2d');
 const BANDS = 96, KEEP = 270, SHOWN = 250 * 1024;
 const image = document.createElement('canvas');
 image.height = BANDS;
@@ -56,15 +58,21 @@ const TINT = {A: rgb(COLOR.a), B: rgb(COLOR.b), none: rgb('#5b6783')}, BLANK = r
 
 function drawAir() {
   requestAnimationFrame(drawAir);
-  if ($('#live').hidden) return;
-  const ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!$('#live').hidden) {
+    drawSound($('#air'), {columns, spans, letters}, newest + Math.min(60, performance.now() - newestAt) * 48);
+  } else if (!$('#recordings').hidden) drawRecording();
+}
+
+/** Draws about five seconds of sound that end at sample `right`, with a line at `playhead` if there is one. */
+function drawSound(canvas, {columns, spans, letters}, right, playhead) {
+  const pen = canvas.getContext('2d'), ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
   if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
   }
   pen.setTransform(ratio, 0, 0, ratio, 0, 0);
   pen.clearRect(0, 0, w, h);
-  const top = 34, bottom = h - 40, right = newest + Math.min(60, performance.now() - newestAt) * 48;
+  const top = 34, bottom = h - 40;
   const x = sample => w - (right - sample) / SHOWN * w;
 
   if (columns.length) {
@@ -112,6 +120,18 @@ function drawAir() {
     pen.fillStyle = COLOR.ink;
     pen.fillText(text, 14, y);
   }
+  if (playhead != null) {
+    pen.fillStyle = COLOR.ink;
+    pen.fillRect(x(playhead) - 1, top - 8, 2, bottom - top + 16);
+  }
+}
+
+function letterFor(v) {
+  return v === 32 ? '␣' : v > 32 && v < 127 ? String.fromCharCode(v) : '•';
+}
+
+function spanLabel(p) {
+  return !p.ok ? 'Damaged' : p.type === 'DATA' ? `Packet ${p.seq + 1} of ${p.total}` : p.type === 'ACK' ? 'Got it' : 'Send again';
 }
 
 function heardByte(m) {
@@ -124,7 +144,7 @@ function heardByte(m) {
   if (!span) return;
   if (m.k === 4) span.length = m.v;
   const data = m.k >= HEADER && m.k < HEADER + span.length;
-  const text = !data ? '' : m.v === 32 ? '␣' : m.v > 32 && m.v < 127 ? String.fromCharCode(m.v) : '•';
+  const text = data ? letterFor(m.v) : '';
   letters.push({i: m.i, n: m.n, data, text, span});
   if (m.k === 2) letters.push({i: m.i, n: m.n, text: 'header', span});
   if (m.k === HEADER + span.length) letters.push({i: m.i + m.n / 2, n: m.n, text: 'CRC', span});
@@ -178,7 +198,7 @@ function heard(m) {
   if (span) {
     Object.assign(span, {end: m.end, ok: m.ok});
     if (m.ok) span.from = m.from;
-    span.label = !m.ok ? 'Damaged' : m.type === 'DATA' ? `Packet ${m.seq + 1} of ${m.total}` : m.type === 'ACK' ? 'Got it' : 'Send again';
+    span.label = spanLabel(m);
   }
   const going = rows.filter(r => r.status === 'going');
   if (state.mode === 'PAIR') {
@@ -330,6 +350,129 @@ $('#mode').onchange = event => {
 };
 $('#clap').onclick = () => api('disturb', {what: 'clap'});
 $('#whistle').onclick = () => api('disturb', {what: 'whistle'});
+
+/* ---------- recordings ---------- */
+let recording = null, recordingTurn = 0;
+const player = $('#rec-audio');
+const CLAMP = (v, low, high) => Math.max(low, Math.min(high, v));
+
+async function openRecording(blob, name) {
+  const turn = ++recordingTurn;
+  notice('');
+  let sound;
+  try {
+    // The browser unpacks WAV, MP3 and M4A, and converts them to 48,000 samples a second.
+    sound = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(await blob.arrayBuffer());
+  } catch {
+    return notice(`${name} could not be opened. Use a WAV, MP3 or M4A audio file.`);
+  }
+  if (sound.duration > 180) return notice('Keep recordings under 3 minutes.');
+  const pcm = new Int16Array(sound.length), channels = sound.numberOfChannels;
+  for (let c = 0; c < channels; c++) {
+    const data = sound.getChannelData(c);
+    for (let i = 0; i < pcm.length; i++) pcm[i] += CLAMP(data[i], -1, 1) / channels * 32767;
+  }
+  const r = await api('decode', pcm);
+  if (!r || turn !== recordingTurn) return;
+
+  const letters = [], spans = r.packets.map(p => {
+    const span = {start: p.start, end: p.end, from: p.from, ok: p.ok, label: spanLabel(p)};
+    p.bytes.forEach((v, k) => {
+      const i = p.start + CHIRP + k * r.symbol, data = k >= HEADER && k < p.bytes.length - 2;
+      if (i + r.symbol / 2 > p.end) return;                       // read too far, over the next packet
+      if (data) letters.push({i, n: r.symbol, data, text: letterFor(v), span});
+      if (k === 2) letters.push({i, n: r.symbol, text: 'header', span});
+      if (k === p.bytes.length - 2) letters.push({i: i + r.symbol / 2, n: r.symbol, text: 'CRC', span});
+    });
+    return span;
+  });
+  if (recording) URL.revokeObjectURL(recording.url);
+  recording = {...r, name, spans, letters, url: URL.createObjectURL(blob), shown: null,
+    columns: r.columns.map((s, k) => ({i: r.first + k * r.block, s: Uint8Array.from(atob(s), c => c.charCodeAt(0))}))};
+  player.src = recording.url;
+  $('#rec-name').textContent = name;
+  $('#rec-save').href = recording.url;
+  $('#rec-save').download = /\.\w+$/.test(name) ? name : 'soundnet-message.wav';
+  $('#rec-packets').replaceChildren(...r.packets.map(p => {
+    const item = el('li'), button = el('button');
+    button.type = 'button';
+    button.append(el('span', '', p.ok ? describe(p) : 'Damaged packet'),
+      el('span', p.ok ? 'good' : 'bad', p.ok ? 'intact' : 'CRC does not match'));
+    button.onclick = () => inspect({packet: {...p, heardBytes: p.bytes}, status: p.ok ? 'ok' : 'broken'});
+    item.append(button);
+    return item;
+  }));
+  if (!r.packets.length) $('#rec-packets').append(el('li', 'empty', 'None found.'));
+  $('#rec-verdict').textContent = recordingVerdict(r);
+  $('#rec-result').hidden = false;
+  showHeard(Infinity);
+  $('#rec-result').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+}
+
+function recordingVerdict(r) {
+  const damaged = r.packets.filter(p => !p.ok).length, speed = SPEEDS[r.speed][0];
+  if (!r.packets.length) return 'No SoundNet packets found. If this is a phone recording, hold the phone closer to the speaker and turn off noise reduction.';
+  if (!r.messages.length) return 'Every packet was damaged. Record it again with less noise, or at the Careful speed.';
+  const gaps = r.messages.some(m => !m.complete);
+  return `${speed} speed. ` + (gaps ? 'Some packets never arrived intact. Say the message twice to fill gaps like this.'
+    : damaged ? `${damaged} damaged ${damaged === 1 ? 'packet was' : 'packets were'} thrown away, and a repeat filled the gap.`
+    : 'Every packet arrived intact.');
+}
+
+/** Shows the message as it stands after `sample` samples have been played. */
+function showHeard(sample) {
+  const ready = recording.packets.filter(p => p.ok && p.type === 'DATA' && p.end <= sample);
+  if (recording.shown === ready.length) return;
+  recording.shown = ready.length;
+  $('#rec-text-out').replaceChildren(...recording.messages.map(m => {
+    const got = new Set(ready.filter(p => p.from === m.from && p.id === m.id && p.total === m.parts.length).map(p => p.seq));
+    const letter = el('p', 'letter');
+    letter.append(...m.parts.map((part, i) => got.has(i) ? el('span', '', part) : el('span', 'gap')));
+    return letter;
+  }));
+}
+
+function drawRecording() {
+  if (!recording) return;
+  const at = player.currentTime * 48000, resting = at === 0 || player.ended;
+  const right = CLAMP(at + SHOWN / 2, SHOWN, Math.max(SHOWN, recording.samples));
+  const near = list => list.filter(v => v.i > right - SHOWN - 8192 && v.i < right + 8192);
+  drawSound($('#rec-air'), {columns: near(recording.columns), spans: recording.spans, letters: near(recording.letters)}, right, at);
+  showHeard(resting ? Infinity : at);
+  $$('#rec-packets li').forEach((item, i) => {
+    const p = recording.packets[i];
+    item.classList.toggle('now', !resting && !!p && at >= p.start && at < p.end);
+  });
+}
+
+$('#rec-form').onsubmit = async event => {
+  event.preventDefault();
+  const button = $('.send', event.target);
+  button.disabled = true;
+  const wav = await api('record', {text: $('#rec-text').value, speed: $('#rec-speed').value, times: $('#rec-times').value,
+    noise: $('#rec-noise').value, clap: $('#rec-clap').checked});
+  if (wav) await openRecording(wav, 'Your recording');
+  button.disabled = false;
+};
+$('#rec-file').onchange = event => {
+  const file = event.target.files[0];
+  if (file) openRecording(file, file.name);
+  event.target.value = '';
+};
+const drop = $('#rec-drop');
+drop.ondragover = event => { event.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = event => {
+  event.preventDefault();
+  drop.classList.remove('over');
+  const file = event.dataTransfer.files[0];
+  if (file) openRecording(file, file.name);
+};
+$$('.samples button').forEach(button => button.onclick = async () => {
+  const reply = await fetch(button.dataset.file).catch(() => null);
+  if (!reply?.ok) return notice('That sample could not be loaded.');
+  openRecording(await reply.blob(), button.dataset.file);
+});
 
 /* ---------- two at once ---------- */
 function svg(tag, attributes, text) {

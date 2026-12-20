@@ -4,6 +4,9 @@ import java.util.Locale;
 
 /** Just enough JSON writing for the dashboard. */
 final class Json {
+    /** Text that is JSON already. */
+    record Raw(String json) {}
+
     private Json() {}
 
     static String object(Object... pairs) {
@@ -17,6 +20,7 @@ final class Json {
 
     private static String value(Object v) {
         if (v == null) return "null";
+        if (v instanceof Raw raw) return raw.json();
         if (v instanceof Double d) return Double.isFinite(d) ? String.format(Locale.ROOT, "%.3f", d) : "null";
         if (v instanceof Number || v instanceof Boolean) return v.toString();
         if (v instanceof byte[] bytes) {

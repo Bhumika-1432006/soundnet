@@ -70,7 +70,7 @@ public final class SimAir implements Air {
         thread.start();
     }
 
-    private synchronized float[] nextBlock() {
+    synchronized float[] nextBlock() {
         float[] out = new float[BLOCK];
         for (int i = 0; i < BLOCK; i++) {
             double s = 0;
@@ -100,6 +100,9 @@ public final class SimAir implements Air {
     }
 
     private float past(int samples) { return history[(int) ((position - samples) & 8191)]; }
+
+    /** Starts a sound without waiting for it to finish. */
+    synchronized void say(float[] wave) { voices.add(new Voice(wave)); }
 
     @Override
     public synchronized void transmit(float[] wave) throws InterruptedException {
