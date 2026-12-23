@@ -340,7 +340,7 @@ class Station {
       for (let attempt = 1; attempt <= MAX_TRIES && !ok && !this.cancelled; attempt++) {
         await this.say({type: 'DATA', from: this.name, id, seq, total: parts.length, data: parts[seq]}, attempt);
         sent++;
-        const answer = await this.waitForAnswer(id, seq, Math.floor(Math.random() * (250 << Math.min(attempt - 1, 3))));
+        const answer = await this.waitForAnswer(id, seq, Math.floor(Math.random() * (250 << Math.min(attempt - 1, 4))));
         if (answer === 'ACK') ok = true;
         else if (answer === 'NAK') naks++;
         else timeouts++;

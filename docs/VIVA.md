@@ -55,7 +55,7 @@ Sound is a shared, one-at-a-time medium. If both sides made sound together they 
 The sender times out and sends the packet again. The receiver sees the same packet number, does not store it twice, and repeats the ACK. That is why packets need numbers.
 
 **What if both start talking at once?**
-The packets collide and both are damaged or unanswered. Each side waits a random extra time before trying again. The range doubles after each failed try, up to 2 seconds, the same idea as Ethernet backoff.
+The packets collide and both are damaged or unanswered. Each side waits a random extra time before trying again. The range doubles after each failed try, up to 4 seconds, the same idea as Ethernet backoff.
 
 **Which OSI layers did you build?**
 Physical (tones), data link (framing, CRC, ARQ), and a small part of transport (splitting a message and putting it back in order).

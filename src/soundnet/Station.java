@@ -131,9 +131,9 @@ public final class Station {
 
     /**
      * Extra random wait in milliseconds before trying again, like Ethernet. The range doubles after every
-     * failed try, up to 2 seconds, so two stations that collided soon stop overlapping.
+     * failed try, up to 4 seconds, so two stations that collided soon stop overlapping.
      */
-    private int backoff(int attempt) { return random.nextInt(250 << Math.min(attempt - 1, 3)); }
+    private int backoff(int attempt) { return random.nextInt(250 << Math.min(attempt - 1, 4)); }
 
     /** ACK, NAK, or null when nobody answered in time. Keeps listening during the extra wait. */
     private Frame.Type waitForAnswer(int id, int seq, int extra) throws InterruptedException {
