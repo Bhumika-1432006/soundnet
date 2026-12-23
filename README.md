@@ -86,8 +86,8 @@ If nothing arrives:
 The **Recordings** page needs no live speaker or microphone.
 
 - **Make a recording:** type a message and save it as a WAV file, with noise or a clap if you want.
-- **Open a recording:** choose a WAV, MP3 or M4A file, such as one from a phone. SoundNet works out the speed, shows every packet and reads the message.
-- **Try a sample:** four are included. They were made with SoundNet's simulated air.
+- **Upload a recording:** choose a WAV, MP3 or M4A file, such as one from a phone. SoundNet works out the speed, shows every packet and reads the message.
+- **Try a sample:** four are included, and the `recordings` folder has more to upload. They were made with SoundNet's simulated air.
 
 To try real sound, play a recording on the laptop, record it with a phone, and open the phone's file. Hold the phone close and turn off its noise reduction.
 
