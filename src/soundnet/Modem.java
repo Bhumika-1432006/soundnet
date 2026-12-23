@@ -9,7 +9,8 @@ package soundnet;
  */
 public final class Modem {
     public static final int RATE = 48_000;
-    public static final double LOW_BASE = 1500, HIGH_BASE = 4687.5, SPACING = 187.5;
+    public static final double LOW_BASE = 1500, HIGH_BASE = 3000, SPACING = 93.75;
+    private static final double ECHO = 0.1;
     public static final int CHIRP = 4096;
     /** Start of every tone that the receiver skips, so echoes of the previous tone die out. */
     public static final int GUARD = 512;
@@ -35,7 +36,7 @@ public final class Modem {
 
     private static float[] makeChirp() {
         float[] w = new float[CHIRP];
-        double f0 = 1500, f1 = 7500, seconds = (double) CHIRP / RATE;
+        double f0 = 1500, f1 = 4500, seconds = (double) CHIRP / RATE;
         for (int i = 0; i < CHIRP; i++) {
             double t = (double) i / RATE;
             double phase = 2 * Math.PI * (f0 * t + (f1 - f0) * t * t / (2 * seconds));
@@ -75,14 +76,21 @@ public final class Modem {
         return s1 * s1 + s2 * s2 - coefficient * s1 * s2;
     }
 
-    /** Reads one byte back: the loudest low tone and the loudest high tone win. */
-    public static int demodulate(float[] x, int from, int length) {
+    /**
+     * Reads one byte back: the loudest low tone and the loudest high tone win.
+     * The last byte still echoes in the room, so a tenth of its strength is taken off first.
+     * @param before strength of the 32 tones in the last byte; updated for the next one
+     */
+    public static int demodulate(float[] x, double[] before) {
         int low = 0, high = 0;
-        double bestLow = -1, bestHigh = -1;
+        double bestLow = Double.NEGATIVE_INFINITY, bestHigh = Double.NEGATIVE_INFINITY;
         for (int i = 0; i < 16; i++) {
-            double l = strength(x, from, length, lowTone(i)), h = strength(x, from, length, highTone(i));
-            if (l > bestLow) { bestLow = l; low = i; }
-            if (h > bestHigh) { bestHigh = h; high = i; }
+            double l = strength(x, 0, x.length, lowTone(i)), h = strength(x, 0, x.length, highTone(i));
+            double newLow = l - ECHO * before[i], newHigh = h - ECHO * before[16 + i];
+            if (newLow > bestLow) { bestLow = newLow; low = i; }
+            if (newHigh > bestHigh) { bestHigh = newHigh; high = i; }
+            before[i] = l;
+            before[16 + i] = h;
         }
         return low << 4 | high;
     }

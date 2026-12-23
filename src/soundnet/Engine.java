@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -23,7 +25,7 @@ public final class Engine {
     private final Consumer<String> out;
     private final Map<Character, Station> stations = new LinkedHashMap<>();
     private final AtomicBoolean measuring = new AtomicBoolean();
-    private Air air;
+    private volatile Air air;
     private Receiver receiver;
     private Mode mode = Mode.SIM;
     private char me = 'A';
@@ -41,7 +43,7 @@ public final class Engine {
         mode = wanted;
         me = station;
         sonogram = new Sonogram(mode == Mode.SIM ? 34 : 8);
-        air = mode == Mode.SIM ? new SimAir(1) : new RealAir(this::error);
+        air = mode == Mode.SIM ? new SimAir(1) : new RealAir(this::play);
         receiver = new Receiver(new Receiver.Listener() {
             @Override
             public void onByte(long position, int index, int value) {
@@ -83,19 +85,22 @@ public final class Engine {
             stations.put(name, new Station(name, air, listener));
         }
         apply();
-        try {
-            air.start(this::hear);
-        } catch (Exception | Error e) {
-            stations.clear();
-            if (mode == Mode.SIM) throw e;
-            open(Mode.SIM, 'A');
-            error("Could not open the microphone and speaker. Allow microphone access for desktop apps in Windows "
-                    + "Settings, Privacy, Microphone, then try again. Staying on simulated air.");
-            return;
-        }
+        air.start(this::hear);
         stations.values().forEach(Station::start);
         out.accept(state());
     }
+
+    /** Asks the dashboard to play a wave on the speaker. */
+    private void play(float[] wave) {
+        byte[] wav = Recording.toWav(wave);
+        out.accept(Json.object("e", "play", "pcm",
+                Base64.getEncoder().encodeToString(Arrays.copyOfRange(wav, Recording.WAV_HEADER, wav.length))));
+    }
+
+    /** Sound the dashboard picked up with the microphone. */
+    public void heard(float[] sound) { if (air instanceof RealAir real) real.heard(sound); }
+
+    public void played() { if (air instanceof RealAir real) real.played(); }
 
     private void hear(float[] block) {
         receiver.feed(block);

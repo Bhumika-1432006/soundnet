@@ -3,7 +3,7 @@
 {
 const NAMES = 'ABCDEFGHIJKL';
 const bytesOf = text => [...new TextEncoder().encode(text)];
-const lowTone = b => 1500 + 187.5 * (b >> 4), highTone = b => 4687.5 + 187.5 * (b & 15);
+const lowTone = b => 1500 + 93.75 * (b >> 4), highTone = b => 3000 + 93.75 * (b & 15);
 const charOf = b => b === 32 ? '␣' : b > 32 && b < 127 ? String.fromCharCode(b) : '•';
 const bits = (n, width) => n.toString(2).padStart(width, '0');
 const tidy = n => n == null ? '∞' : String(Math.round(n * 10) / 10);
@@ -45,7 +45,7 @@ function playTones(bytes, seconds, chirp, step) {
     o.stop(at + length);
     nodes.push(o);
   };
-  if (chirp) tone(1500, 7500, began, .085);
+  if (chirp) tone(1500, 4500, began, .085);
   bytes.forEach((b, k) => {
     const at = first + k * seconds;
     tone(lowTone(b), lowTone(b), at, seconds);
@@ -71,7 +71,7 @@ addEventListener('hashchange', () => playing?.());
 /* ---------- home ---------- */
 function drawScore() {
   const bytes = bytesOf($('#home-text').value), n = Math.max(bytes.length, 8), w = 1200 / n;
-  const y = hz => 250 - (hz - 1500) / 6000 * 240;
+  const y = hz => 250 - (hz - 1500) / 3000 * 240;
   const box = svg('svg', {viewBox: '0 0 1200 260', preserveAspectRatio: 'none', 'aria-hidden': 'true'});
   bytes.forEach((b, k) => {
     const g = svg('g', {});
@@ -137,11 +137,11 @@ function showTone(b) {
   $('#tone-facts').replaceChildren(fact('Letter', charOf(b)), fact('Number', String(b)),
     fact('Bits', el('i', 'low', bits(b >> 4, 4)), ' ', el('i', 'high', bits(b & 15, 4))),
     fact('Low tone', el('i', 'low', `${lowTone(b)} Hz`)), fact('High tone', el('i', 'high', `${highTone(b)} Hz`)));
-  for (const [id, now, base] of [['#tone-low', b >> 4, 1500], ['#tone-high', b & 15, 4687.5]]) {
+  for (const [id, now, base] of [['#tone-low', b >> 4, 1500], ['#tone-high', b & 15, 3000]]) {
     $(id).replaceChildren(...Array.from({length: 16}, (_, n) => {
       const key = el('button', '', bits(n, 4));
       key.type = 'button';
-      key.append(el('small', '', Math.round(base + 187.5 * n)));
+      key.append(el('small', '', Math.round(base + 93.75 * n)));
       key.setAttribute('aria-pressed', n === now);
       key.onclick = () => {
         showTone(id === '#tone-low' ? n << 4 | toneByte & 15 : toneByte & 240 | n);
@@ -523,7 +523,7 @@ onShow.history = loadHistory;
 /* ---------- viva: the first answer is the right one; they are shuffled on screen ---------- */
 const QUESTIONS = [
   ['How does one letter become sound?', ['Two tones at once, 4 bits each', 'One tone for each bit', 'A recording of the letter'], 'A letter is 8 bits. The first 4 pick one of 16 low tones and the last 4 pick one of 16 high tones. This is frequency shift keying.'],
-  ['How does the receiver find where a packet starts?', ['It looks for a rising chirp', 'It uses the clock', 'It waits for silence'], 'Every packet starts with a chirp from 1500 to 7500 Hz. The receiver slides a copy of it along the sound and looks for a strong match, called cross-correlation.'],
+  ['How does the receiver find where a packet starts?', ['It looks for a rising chirp', 'It uses the clock', 'It waits for silence'], 'Every packet starts with a chirp from 1500 to 4500 Hz. The receiver slides a copy of it along the sound and looks for a strong match, called cross-correlation.'],
   ['What does CRC do when a packet is damaged?', ['It detects the damage but cannot repair it', 'It repairs the damaged bits', 'It stops the damage happening'], 'CRC only detects errors. The packet is thrown away and sent again.'],
   ['Which generator does CRC-CCITT use?', ['x¹⁶ + x¹² + x⁵ + 1', 'x¹⁶ + x¹⁵ + x² + 1', 'x⁸ + x² + x + 1'], 'In hex that is 0x1021. SoundNet starts the remainder at 0xFFFF.'],
   ['How long a burst does a 16-bit CRC always catch?', ['Up to 16 bits', 'Up to 32 bits', 'Any length'], 'It catches every burst up to 16 bits. Heavier random damage slips through about once in 65,536 times.'],

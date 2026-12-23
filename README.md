@@ -2,6 +2,8 @@
 
 Send messages between two laptops using only sound. No Wi-Fi, no Bluetooth, no cable.
 
+**[Open the online version](https://bhumika-1432006.github.io/soundnet/)**. Nothing to install.
+
 Air is a bad network: it is noisy, it echoes and anyone can interrupt it. SoundNet builds the parts that make a bad network reliable, and shows each one working live. Clap during a message and you can watch the packet break, the CRC catch it, and the sender try again.
 
 ![A message arriving after a clap damaged one packet](docs/live.jpg)
@@ -19,9 +21,23 @@ To run the checks:
 
 ```
 .\SoundNet.bat test
+node test/online.test.js
 ```
 
+The second line checks the online version and needs Node.js.
+
 To make a copy that runs on a laptop without Java, run `package.bat "C:\path\to\jdk"` and copy the whole `dist\SoundNet` folder.
+
+## Two versions
+
+| | Laptop | Online |
+|---|---|---|
+| Engine | Java, in `src/soundnet` | The same engine in JavaScript, in `web/engine.js` |
+| Needs | Windows and Java | A current browser. The page itself loads from the internet |
+| Sockets page | Real TCP and UDP sockets | Acted out, because web pages cannot open sockets |
+| History | Saved in `results/transfers.csv` | Saved in the browser |
+
+Sound stays on the device in both versions. The online version is published from `web` after every push.
 
 ## The pages
 
@@ -37,7 +53,7 @@ To make a copy that runs on a laptop without Java, run `package.bat "C:\path\to\
 | Two at once | CDMA with two senders |
 | Routes | Move laptops around a hall and step through Bellman-Ford |
 | Traffic | Pour bursts into a leaky bucket and see what gets through |
-| Sockets | Send the same message over real TCP and UDP sockets |
+| Sockets | Send the same message over TCP and UDP sockets |
 | Measure | Graph packets lost against noise |
 | History | See and download every transfer, with a graph by distance |
 | Viva | Practise 18 questions |
@@ -46,18 +62,23 @@ Routes, Traffic and Two at once are calculations. They do not play sound.
 
 ![Bellman-Ford finding a route between seven laptops](docs/routes.jpg)
 
-## Use two laptops
+## Use real sound
 
-1. Start SoundNet on both. Choose **Two laptops, this one is A** on one and **this one is B** on the other.
+To test one laptop, open **Live**, choose **This device's speaker and mic**, allow the microphone and send a message. Set the volume to about 50%.
+
+To use two devices:
+
+1. Open SoundNet on both. Choose **Two devices, this one is A** on one and **this one is B** on the other.
 2. Choose the same speed on both.
-3. Set both speakers to about 70% and place the laptops within a metre, facing each other.
+3. Set both speakers to about 70% and place the devices within a metre, facing each other.
 4. Send a message.
 
 If nothing arrives:
 
 - Check that the speakers are not muted and no headphones are connected.
-- Allow desktop apps to use the microphone in Windows Settings, Privacy, Microphone.
-- Turn off microphone noise reduction and audio enhancements. They treat the tones as noise and remove them.
+- Allow the page to use the microphone. The icon is beside the web address.
+- Keep the SoundNet tab open and in front.
+- Use Chrome or Edge. SoundNet asks the browser to turn off noise reduction, which removes the tones.
 - Choose the **Careful** speed.
 
 ## Use recordings
@@ -90,7 +111,7 @@ text → packets → CRC → tones → speaker ))) air ))) mic → tones found �
 | Reliability | Stop-and-wait ARQ: ACK, NAK, timeout, random wait | `Station.java` |
 | Simulated air | Noise, echo, distance, claps, whistles | `SimAir.java` |
 | Recordings | Messages saved as audio files and read back | `Recording.java` |
-| Real air | Speaker and microphone | `RealAir.java` |
+| Real air | Speaker and microphone, through the browser | `RealAir.java`, `web/sound.js` |
 | Routing | Bellman-Ford shortest paths | `BellmanFord.java` |
 | Traffic shaping | Leaky bucket | `LeakyBucket.java` |
 | Sockets | TCP and UDP client and server | `Sockets.java` |
@@ -109,11 +130,11 @@ Percentage of packets lost, 200 packets per cell. Noise is measured relative to 
 | Noise above signal | Careful | Normal | Fast |
 |---|---|---|---|
 | 8 dB | 0% | 0% | 0% |
-| 10 dB | 0% | 0% | 0% |
-| 12 dB | 0% | 1% | 16% |
-| 14 dB | 0% | 27% | 81% |
-| 16 dB | 17% | 90% | 100% |
-| 18 dB | 97% | 100% | 100% |
+| 10 dB | 0% | 0% | 2% |
+| 12 dB | 0% | 2% | 14% |
+| 14 dB | 1% | 22% | 88% |
+| 16 dB | 17% | 88% | 100% |
+| 18 dB | 98% | 100% | 100% |
 
 Longer tones collect more signal energy, so slower speeds survive more noise. Reproduce this on the **Measure** page.
 

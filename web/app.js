@@ -235,7 +235,7 @@ function inspect({packet, status}) {
     ok: ['It arrived intact.', 'good'],
     broken: ['The receiver found damage, so it threw this packet away.', 'bad'],
     lost: ['Nobody answered in time.', 'bad'],
-    done: ['Sent. This laptop cannot see whether it arrived.', ''],
+    done: ['Sent. This device cannot see whether it arrived.', ''],
     going: ['Still in the air.', ''],
   }[status];
   verdict.textContent = text;
@@ -255,7 +255,7 @@ function inspect({packet, status}) {
       : k === 2 ? `packet ${byte + 1}` : k < HEADER ? String(byte)
       : byte > 32 && byte < 127 ? `“${String.fromCharCode(byte)}”` : byte === 32 ? 'space' : 'part of a character';
     for (const cell of [part, hex(sentBytes?.[k]) || '?', hex(other) || '-', meaning,
-      `${1500 + 187.5 * (byte >> 4)} Hz`, `${4687.5 + 187.5 * (byte & 15)} Hz`]) row.append(el('td', '', cell));
+      `${1500 + 93.75 * (byte >> 4)} Hz`, `${3000 + 93.75 * (byte & 15)} Hz`]) row.append(el('td', '', cell));
     return row;
   }));
   $('#inspector').showModal();
@@ -300,7 +300,7 @@ function finished(m) {
     ? `Delivered in ${m.seconds.toFixed(1)} s, ${(m.bytes / m.seconds).toFixed(1)} bytes a second. `
       + (again ? `${again} ${again === 1 ? 'packet' : 'packets'} sent again.` : 'Nothing had to be sent again.')
     : state.mode === 'SIM' ? 'Not delivered. Lower the noise, move closer or choose the Careful speed, then send it again.'
-    : 'Not delivered. Check that the speaker is not muted, turn the volume to about 70%, and use the same speed on both laptops. Then send it again.';
+    : 'Not delivered. Check that the speaker is not muted, turn the volume to about 70%, and use the same speed on both devices. Then send it again.';
 }
 
 function incoming(m) {
@@ -327,7 +327,11 @@ const OUT = {
   size: () => state.size,
 };
 
+let first = true;
+
 function applyState(m) {
+  if (first && m.mode !== 'SIM') api('mode', {mode: 'SIM', me: 'A'});      // reloading the page closed the microphone
+  first = false;
   const changedMode = m.mode !== state.mode || m.me !== state.me;
   state = m;
   $('#mode').value = m.mode === 'PAIR' ? 'PAIR-' + m.me : m.mode;
@@ -350,9 +354,21 @@ function reset() {
 
 for (const key in OUT) $('#' + key).oninput = event => api('settings', {[key]: event.target.value});
 $('#speed').onchange = event => api('settings', {speed: event.target.value});
-$('#mode').onchange = event => {
+$('#mode').onchange = async event => {
   const [mode, me = 'A'] = event.target.value.split('-');
   notice('');
+  if (mode === 'SIM') closeMic();
+  else {
+    try {
+      await openMic();
+    } catch {
+      closeMic();
+      $('#mode').value = 'SIM';
+      notice('Could not open the microphone. Allow it for this page: select the icon beside the web address, then try again.');
+      if (state.mode !== 'SIM') api('mode', {mode: 'SIM', me: 'A'});
+      return;
+    }
+  }
   api('mode', {mode, me});
 };
 $('#clap').onclick = () => api('disturb', {what: 'clap'});
@@ -573,7 +589,7 @@ function chart() {
 function measured(m) {
   $('#run-measure').disabled = !m.finished;
   if (m.finished) {
-    $('#chart-note').textContent = 'Finished. Saved to results/noise-experiment.csv.';
+    $('#chart-note').textContent = document.body.classList.contains('online') ? 'Finished.' : 'Finished. Saved to results/noise-experiment.csv.';
     return;
   }
   points.push(m);
@@ -589,7 +605,7 @@ $('#run-measure').onclick = async event => {
 
 /* ---------- live connection ---------- */
 const HANDLERS = {state: applyState, byte: heardByte, rx: heard, tx: sent, message: incoming, done: finished,
-  measure: measured, error: m => notice(m.text)};
+  measure: measured, play: playWave, error: m => notice(m.text)};
 const source = new EventSource('/events');
 source.onmessage = ({data}) => {
   const m = JSON.parse(data);

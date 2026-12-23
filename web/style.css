@@ -265,3 +265,5 @@ dialog table { width: 100%; }
   .piano { grid-template-columns: repeat(4, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+body:not(.online) .online-only, .online .local-only { display: none; }

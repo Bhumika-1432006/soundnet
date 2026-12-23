@@ -105,8 +105,8 @@ public final class Main {
             String reply = "{}", path = x.getRequestURI().getPath();
             byte[] sound = null;
             try {
-                // Only a recording is big. One extra byte lets the length check notice a file that is too long.
-                boolean file = path.equals("/api/decode");
+                // Only sound is big. One extra byte lets the length check notice a file that is too long.
+                boolean file = path.equals("/api/decode") || path.equals("/api/heard");
                 byte[] sent = x.getRequestBody().readNBytes(file ? Recording.MAX_SECONDS * Modem.RATE * 2 + 1 : 10_000);
                 Map<String, String> q = file ? Map.of() : form(new String(sent, StandardCharsets.UTF_8));
                 switch (path) {
@@ -124,6 +124,8 @@ public final class Main {
                     case "/api/bucket" -> reply = Labs.bucket(q);
                     case "/api/sockets" -> reply = Labs.sockets(q);
                     case "/api/history" -> reply = Labs.history(Engine.TRANSFERS);
+                    case "/api/heard" -> engine.heard(Recording.fromPcm(sent));
+                    case "/api/played" -> engine.played();
                     case "/api/cdma" -> reply = engine.cdma(q.getOrDefault("a", ""), q.getOrDefault("b", ""),
                             Math.max(0, Math.min(5, Double.parseDouble(q.getOrDefault("noise", "0")))));
                     default -> status = 404;

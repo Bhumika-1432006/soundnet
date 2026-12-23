@@ -31,6 +31,7 @@ public final class Receiver {
     // State while a packet is being read; dataStart < 0 means still searching.
     private long dataStart = -1;
     private Modem.Speed lockedSpeed;
+    private double[] before;
     private byte[] bytes = new byte[0];
     private int count, expected;
 
@@ -111,6 +112,7 @@ public final class Receiver {
         } else {
             dataStart = search + at + Modem.CHIRP;
             lockedSpeed = speed;
+            before = new double[32];
             expected = Frame.HEADER + usualData + Frame.CRC;
             bytes = new byte[Frame.HEADER + Frame.MAX_DATA + Frame.CRC];
             count = 0;
@@ -138,7 +140,7 @@ public final class Receiver {
         int n = lockedSpeed.symbol;
         long at = dataStart + (long) count * n;
         if (written < at + n) return false;
-        int value = Modem.demodulate(slice(at + Modem.GUARD - 128, n - Modem.GUARD), 0, n - Modem.GUARD);
+        int value = Modem.demodulate(slice(at + Modem.GUARD - 128, n - Modem.GUARD), before);
         bytes[count] = (byte) value;
         listener.onByte(at, count, value);
         count++;

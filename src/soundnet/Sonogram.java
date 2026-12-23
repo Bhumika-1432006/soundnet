@@ -6,7 +6,7 @@ import java.util.Base64;
 /** Turns a stream of sound into picture columns: how loud each pitch is, from low to high. */
 final class Sonogram {
     static final int BANDS = 96, WINDOW = 2048;
-    private static final double LOWEST = 1200, HIGHEST = 7900;
+    private static final double LOWEST = 1200, HIGHEST = 4800;
 
     private final Fft fft = new Fft(WINDOW);
     private final float[] window = new float[WINDOW];

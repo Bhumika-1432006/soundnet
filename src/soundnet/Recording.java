@@ -17,7 +17,7 @@ import java.util.Random;
  * more than once is the only way to survive damage, the same choice UDP senders face.
  */
 final class Recording {
-    static final int MAX_SECONDS = 180;
+    static final int MAX_SECONDS = 180, WAV_HEADER = 44;
     private static final int GAP = Modem.RATE / 4;
 
     /** One packet found in a recording. {@code frame} is null when the CRC did not match. */
@@ -153,7 +153,7 @@ final class Recording {
     /** A standard .wav file: 48 kHz, 16-bit, mono. */
     static byte[] toWav(float[] sound) {
         int size = sound.length * 2;
-        ByteBuffer out = ByteBuffer.allocate(44 + size).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer out = ByteBuffer.allocate(WAV_HEADER + size).order(ByteOrder.LITTLE_ENDIAN);
         out.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + size);
         out.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16);
         out.putShort((short) 1).putShort((short) 1).putInt(Modem.RATE).putInt(Modem.RATE * 2);

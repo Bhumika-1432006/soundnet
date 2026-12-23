@@ -49,7 +49,7 @@
     <section><h3>Networks</h3>
       <a href="#/routes"><strong>Routes</strong><span>Bellman-Ford finds a path across a hall of laptops.</span></a>
       <a href="#/traffic"><strong>Traffic</strong><span>A leaky bucket smooths a burst.</span></a>
-      <a href="#/sockets"><strong>Sockets</strong><span>The same message over real TCP and UDP.</span></a></section>
+      <a href="#/sockets"><strong>Sockets</strong><span>The same message over TCP and UDP.</span></a></section>
     <section><h3>Results</h3>
       <a href="#/measure"><strong>Measure</strong><span>Packets lost against noise.</span></a>
       <a href="#/history"><strong>History</strong><span>Every message sent, ready for your report.</span></a>
@@ -66,9 +66,9 @@
     <label>Sound travels through
     <select id="mode">
       <option value="SIM">Simulated air</option>
-      <option value="LAPTOP">This laptop's speaker and mic</option>
-      <option value="PAIR-A">Two laptops, this one is A</option>
-      <option value="PAIR-B">Two laptops, this one is B</option>
+      <option value="LAPTOP">This device's speaker and mic</option>
+      <option value="PAIR-A">Two devices, this one is A</option>
+      <option value="PAIR-B">Two devices, this one is B</option>
     </select></label>
     <div class="disturb sim-only">
       <button id="clap" type="button">Clap</button>
@@ -98,7 +98,7 @@
         <h3>Received from B</h3>
         <div class="inbox"><p class="empty">Nothing yet. Send a message from B.</p></div>
       </div>
-      <p class="away">Station A is on the other laptop.</p>
+      <p class="away">Station A is on the other device.</p>
     </section>
 
     <section class="ladder" aria-labelledby="ladder-title">
@@ -117,7 +117,7 @@
         <h3>Received from A</h3>
         <div class="inbox"><p class="empty">Nothing yet. Send a message from A.</p></div>
       </div>
-      <p class="away">Station B is on the other laptop.</p>
+      <p class="away">Station B is on the other device.</p>
     </section>
   </div>
 </main>
@@ -242,7 +242,8 @@
 <main id="sockets" hidden>
   <div class="intro">
     <h2>The same message over TCP and UDP</h2>
-    <p>These are real Java sockets, with the client and the server both inside this laptop. Data is hardly ever lost inside one laptop, so SoundNet throws away some UDP datagrams on purpose to show what happens.</p>
+    <p class="online-only">A web page is not allowed to open TCP or UDP sockets, so this online version acts out the steps. The laptop version sends the message through real Java sockets.</p>
+    <p class="local-only">These are real Java sockets, with the client and the server both inside this laptop. Data is hardly ever lost inside one laptop, so SoundNet throws away some UDP datagrams on purpose to show what happens.</p>
   </div>
   <form class="controls" id="socket-form">
     <label class="long">Message <input id="socket-text" maxlength="100" value="Meet me at the library at five, bring the notes." autocomplete="off"></label>
@@ -279,12 +280,13 @@
 <main id="measure" hidden>
   <div class="intro">
     <h2>How much noise can each speed survive?</h2>
-    <p>Sends 200 packets at each noise level and speed through the same sound code the live page uses, then counts how many arrive damaged or not at all. Saves <code>results/noise-experiment.csv</code>.</p>
+    <p>Sends 200 packets at each noise level and speed through the same sound code the live page uses, then counts how many arrive damaged or not at all.<span class="local-only"> Saves <code>results/noise-experiment.csv</code>.</span></p>
     <button id="run-measure" type="button">Run the experiment</button>
   </div>
   <figure><div id="chart"></div><figcaption id="chart-note"></figcaption></figure>
   <div id="chart-table"></div>
-  <p class="aside">Every message sent on the live page is also saved, with its distance and speed, in <code>results/transfers.csv</code>. Use that file for your error against distance graph.</p>
+  <p class="aside online-only">Every message sent on the live page is also saved in this browser. The History page shows them.</p>
+  <p class="aside local-only">Every message sent on the live page is also saved, with its distance and speed, in <code>results/transfers.csv</code>. Use that file for your error against distance graph.</p>
 </main>
 
 <main id="history" hidden>
@@ -313,6 +315,8 @@
   <div id="inspector-crc"></div>
   <div class="scroll"><table><thead><tr><th>Part</th><th>Sent</th><th>Heard</th><th>Meaning</th><th>Low tone</th><th>High tone</th></tr></thead><tbody id="inspector-bytes"></tbody></table></div>
 </dialog>
+<script src="online.js"></script>
+<script src="sound.js"></script>
 <script src="app.js"></script>
 <script src="labs.js"></script>
 </body>

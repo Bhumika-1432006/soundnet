@@ -10,7 +10,7 @@
 2. Send again and press **Clap** while a packet is in the air. It turns red, B asks for it again, and the message still arrives.
 3. Select the red packet. Show the two CRC values that do not match, and the exact bytes that changed.
 4. Open **Recordings** and play **Clap, said once**. The message has a gap. Play **Clap, said twice**: the repeat fills it.
-5. Turn on airplane mode, switch to **Two laptops**, and let the examiner type a message and clap.
+5. Turn on airplane mode, switch to **Two devices**, and let the examiner type a message and clap.
 6. Open **Two at once** and explain CDMA.
 7. Show the graph on **Measure**.
 8. If there is time, open **Error check**, **Routes**, **Traffic** or **Sockets** to show the lab programs. Let the examiner flip a bit or cut a link.
@@ -22,13 +22,19 @@ Always rehearse step 5 in the actual room. If real sound fails on the day, steps
 ## Likely questions
 
 **How does a byte become sound?**
-It is split into two groups of 4 bits. Each group picks one of 16 tones. One low tone (1500 to 4313 Hz) and one high tone (4688 to 7500 Hz) play together, like a phone keypad. This is called frequency shift keying (FSK).
+It is split into two groups of 4 bits. Each group picks one of 16 tones. One low tone (1500 to 2906 Hz) and one high tone (3000 to 4406 Hz) play together, like a phone keypad. This is called frequency shift keying (FSK).
 
 **How does the receiver find the start of a packet?**
-Each packet begins with a chirp, a tone that rises from 1500 to 7500 Hz. The receiver slides a copy of the chirp along the incoming sound and looks for a strong match (cross-correlation).
+Each packet begins with a chirp, a tone that rises from 1500 to 4500 Hz. The receiver slides a copy of the chirp along the incoming sound and looks for a strong match (cross-correlation).
 
 **How does it know which tone was played?**
-The Goertzel algorithm measures the strength of one frequency. It runs for all 32 tones, and the strongest low and high tones win.
+The Goertzel algorithm measures the strength of one frequency. It runs for all 32 tones, and the strongest low and high tones win. The last byte still echoes in the room, so a tenth of its strength is taken off first.
+
+**Why does the browser handle the microphone, not Java?**
+Windows cleans up the microphone for speech and treats steady tones as noise, so Java received almost nothing. A browser can ask for the raw sound. The page sends it to Java, and Java does all the decoding.
+
+**Is the online version the same program?**
+It has the same pages. A website cannot run the Java program, so the engine is written again in JavaScript, and a test checks that it reads files made by Java. Its Sockets page is acted out. Show the laptop version for real sockets.
 
 **Which CRC is it?**
 CRC-CCITT, 16 bits, generator x^16 + x^12 + x^5 + 1 (0x1021), starting value 0xFFFF. See `Crc16.java`.

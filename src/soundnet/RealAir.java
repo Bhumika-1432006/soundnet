@@ -1,65 +1,44 @@
 package soundnet;
 
 import java.util.function.Consumer;
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.SourceDataLine;
-import javax.sound.sampled.TargetDataLine;
 
-/** Real air: this laptop's speaker and microphone. */
+/**
+ * Real air. The dashboard page works as the sound card: it plays our waves on the speaker and
+ * sends back what the microphone hears. Java alone only gets the microphone after Windows has
+ * cleaned it up for speech, and that clean-up removes steady tones. A browser can turn it off.
+ */
 public final class RealAir implements Air {
-    private static final AudioFormat FORMAT = new AudioFormat(Modem.RATE, 16, 1, true, false);
+    private final Consumer<float[]> play;
+    private Consumer<float[]> listener = block -> { };
+    private boolean running, playing;
 
-    private final Consumer<String> onError;
-    private TargetDataLine microphone;
-    private SourceDataLine speaker;
-    private volatile boolean running;
-
-    public RealAir(Consumer<String> onError) { this.onError = onError; }
+    /** @param play asks the page to play a wave; the page calls {@link #played} when it has finished */
+    public RealAir(Consumer<float[]> play) { this.play = play; }
 
     @Override
-    public void start(Consumer<float[]> listener) throws Exception {
-        microphone = AudioSystem.getTargetDataLine(FORMAT);
-        microphone.open(FORMAT, Modem.RATE);
-        try {
-            speaker = AudioSystem.getSourceDataLine(FORMAT);
-            speaker.open(FORMAT, 16384);
-        } catch (Exception e) {
-            microphone.close();
-            throw e;
-        }
+    public synchronized void start(Consumer<float[]> listener) {
+        this.listener = listener;
         running = true;
-        microphone.start();
-        speaker.start();
-        Thread thread = new Thread(() -> {
-            byte[] raw = new byte[SimAir.BLOCK * 2];
-            while (running) {
-                int got = microphone.read(raw, 0, raw.length);
-                if (got <= 0) {
-                    if (running) onError.accept("The microphone stopped. Check that it is plugged in, then pick the mode again.");
-                    return;
-                }
-                float[] block = new float[got / 2];
-                for (int i = 0; i < block.length; i++) {
-                    block[i] = (short) ((raw[2 * i + 1] << 8) | (raw[2 * i] & 0xFF)) / 32768f;
-                }
-                listener.accept(block);
-            }
-        }, "microphone");
-        thread.setDaemon(true);
-        thread.start();
+    }
+
+    /** Sound from the microphone, in order. */
+    public synchronized void heard(float[] sound) {
+        for (int at = 0; running && at < sound.length; at += SimAir.BLOCK) {
+            listener.accept(java.util.Arrays.copyOfRange(sound, at, Math.min(sound.length, at + SimAir.BLOCK)));
+        }
+    }
+
+    public synchronized void played() {
+        playing = false;
+        notifyAll();
     }
 
     @Override
-    public synchronized void transmit(float[] wave) {
-        byte[] raw = new byte[wave.length * 2];
-        for (int i = 0; i < wave.length; i++) {
-            int s = Math.round(Math.max(-1, Math.min(1, wave[i])) * 32767);
-            raw[2 * i] = (byte) s;
-            raw[2 * i + 1] = (byte) (s >> 8);
-        }
-        speaker.write(raw, 0, raw.length);
-        speaker.drain();
+    public synchronized void transmit(float[] wave) throws InterruptedException {
+        playing = true;
+        play.accept(wave);
+        long limit = now() + wave.length * 1000L / Modem.RATE + 2000;      // in case the page was closed
+        while (running && playing && now() < limit) wait(100);
     }
 
     @Override
@@ -69,9 +48,8 @@ public final class RealAir implements Air {
     public int latency() { return 350; }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         running = false;
-        if (microphone != null) microphone.close();
-        if (speaker != null) speaker.close();
+        notifyAll();
     }
 }
